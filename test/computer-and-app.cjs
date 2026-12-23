@@ -26,6 +26,7 @@ const server = spawn('python3', ['-m', 'http.server', '8767'], { cwd: path.join(
   const saved = async (button, end) => { const [d] = await Promise.all([touch.waitForEvent('download'), touch.click(button)]); assert.ok(d.suggestedFilename().endsWith(end)) }
   await saved('#savePhotos', '.zip')
   await touch.click('#whatsapp'); await saved('text=Get still pack', '.wastickers'); await touch.waitForSelector('#packs #toast:not([hidden]) >> text=Saved to your downloads')
+  if (shots) await touch.waitForTimeout(500)
   if (shots) await touch.screenshot({ path: `${shots}/touch.png` })
   // Inside the iPhone app, a stand-in for its own code gets what WhatsApp and Messages need.
   const inside = await browser.newPage(); inside.on('pageerror', e => errors.push(String(e)))
