@@ -801,6 +801,33 @@ document.querySelector('.sheet').onpointerdown = e => {
   if (e.target.matches('img')) move(e.target, [{ transform: 'none' }, { transform: 'scale(1.2, .8) rotate(-10deg)' }, { transform: 'scale(.9, 1.15) rotate(8deg)' }, { transform: 'scale(1.06) rotate(-4deg)' }, { transform: 'none' }], 600)
 }
 
+// The website's small sample: a cat's paw reaches in and stamps a sticker where the paper was tapped.
+const paper = $('paper'), stamps = ['cat', 'ramen', 'duck', 'frog', 'cake', 'dog']
+let stamped = 0
+function stamp(x, y) {
+  const sticker = new Image(), spot = { left: x + '%', top: y + '%' }
+  sticker.src = `art/${stamps[stamped++ % stamps.length]}.svg`; sticker.alt = ''
+  Object.assign(sticker.style, spot, { rotate: Math.random() * 40 - 20 + 'deg' })
+  paper.append(sticker)
+  if (paper.querySelectorAll('img').length > 12) paper.querySelector('img').remove()
+  if (calm.matches) return
+  paper.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 130 700"><path fill="#ffb45e" d="M22 0h86v618c14 8 20 22 18 38-2 20-16 32-32 30-8 10-18 14-29 14s-21-4-29-14c-16 2-30-10-32-30-2-16 4-30 18-38z"/><path fill="none" stroke="#e08a2e" stroke-width="9" stroke-linecap="round" d="M26 470h26M26 510h34M104 490h-26M104 530h-34M46 660v22M84 660v22"/></svg>')
+  const paw = paper.lastChild, away = 'translateY(-720px) rotate(5deg)'
+  Object.assign(paw.style, spot)
+  paw.animate([{ transform: away, easing: 'cubic-bezier(.5, 0, .9, .6)' }, { transform: 'none', offset: .36 }, { transform: 'translateY(10px) scaleX(1.12)', offset: .46 }, { transform: 'none', offset: .56, easing: 'cubic-bezier(.5, 0, .3, 1)' }, { transform: away }], 760).onfinish = () => paw.remove()
+  sticker.animate([{ transform: 'scale(1.25, .7)', opacity: 0 }, { transform: 'scale(1.25, .7)', opacity: 1, offset: .02 }, { transform: 'scale(.9, 1.14)', offset: .4 }, { transform: 'scale(1.05, .97)', offset: .7 }, { transform: 'none' }], { duration: 520, delay: 300, fill: 'backwards' })
+}
+paper.onclick = e => {
+  if (!e.detail) return stamp(15 + Math.random() * 70, 20 + Math.random() * 60) // pressed with a keyboard
+  stamp(e.offsetX / paper.offsetWidth * 100, e.offsetY / paper.offsetHeight * 100)
+}
+// It shows how it works by itself, the first time the paper is on screen.
+new IntersectionObserver(([seen], me) => {
+  if (!seen.isIntersecting) return
+  me.disconnect()
+  for (const [i, at] of [[22, 34], [72, 30], [46, 68]].entries()) setTimeout(stamp, i * 420, ...at)
+}, { threshold: .6 }).observe(paper)
+
 // ---------- start ----------
 try {
   const all = await store.loadAll()

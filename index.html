@@ -25,7 +25,40 @@
   <p>Turn photos, GIFs and videos into stickers. They stay on this device until you share them.</p>
   <button class="big dark" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add pictures</button>
   <button class="cat" id="toShelf" hidden>My packs</button>
+  <a class="cat" id="toApp" href="#app">Meet the iPhone app</a>
 </main>
+
+<!-- The rest of the first page. Only on the website: style.css hides it in the app and behind the other screens. -->
+<div id="more">
+  <section>
+    <h2>Tap the paper</h2>
+    <p>The cat stamps a sticker wherever you tap.</p>
+    <button id="paper" aria-label="Stamp a sticker"></button>
+    <button class="big dark" data-add>Now use your own pictures</button>
+  </section>
+  <section id="app">
+    <div class="phones">
+      <img src="docs/screens/packs.webp" alt="Saved packs, shown as cats with stickers peeking out" width="780" height="1688" loading="lazy">
+      <img src="docs/screens/save.webp" alt="The Save button split into Photos and iMessage" width="780" height="1688" loading="lazy">
+      <img src="docs/screens/pack.webp" alt="A sticker pack with four stickers" width="780" height="1688" loading="lazy">
+    </div>
+    <div class="words">
+      <h2>Even better on iPhone</h2>
+      <ul>
+        <li>Adds your packs straight to WhatsApp</li>
+        <li>Puts your stickers in iMessage</li>
+        <li>Makes WhatsApp stickers that play a sound</li>
+        <li>Keeps all your packs, ready to change</li>
+      </ul>
+      <p>The app is on its way to the App Store.</p>
+    </div>
+  </section>
+  <footer class="cat">
+    <h2>Your pictures stay yours</h2>
+    <p>Stickers are made on your own device. No account, no ads.</p>
+    <a href="privacy.html">Read the privacy page</a>
+  </footer>
+</div>
 
 <main id="shelf" class="screen" hidden>
   <h1 id="shelfTitle" tabindex="-1">My packs</h1>

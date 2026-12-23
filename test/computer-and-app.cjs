@@ -15,6 +15,15 @@ const server = spawn('python3', ['-m', 'http.server', '8767'], { cwd: path.join(
   await desk.fill('#turn', '3'); assert.equal(await angle(), '0', 'catches on straight')
   await desk.press('#turn', 'ArrowRight'); assert.equal(await angle(), '5'); await desk.fill('#turn', '30')
   if (shots) await desk.screenshot({ path: `${shots}/turn.png` })
+  // The website's first page: the cat stamps three stickers by itself, then one per tap, and the app never shows any of it.
+  const land = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); land.on('pageerror', e => errors.push(String(e)))
+  await land.goto(site); await land.locator('#paper').scrollIntoViewIfNeeded(); await land.locator('#paper').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const stamps = n => land.waitForFunction(n => document.querySelectorAll('#paper img').length === n && !document.querySelector('#paper svg'), n)
+  await stamps(3); await land.click('#paper', { position: { x: 100, y: 200 } }); await stamps(4); await land.press('#paper', 'Enter'); await stamps(5)
+  for (let i = 0; i < 10; i++) await land.press('#paper', 'Enter'); await stamps(12)
+  assert.ok(await land.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.phones img')].length === 3))
+  await land.setInputFiles('#files', picture); await land.waitForSelector('#crop:not([hidden])'); assert.ok(await land.isHidden('#more'))
+  assert.ok((await land.goto(new URL('privacy.html', site).href)).ok())
   // A computer with a touch screen calls itself a touch device, and still gets the slider and the QR code.
   // Its browser may also agree to share a pack and then refuse, which has to end in a download.
   const touch = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, isMobile: true, hasTouch: true })).newPage(); touch.on('pageerror', e => errors.push(String(e)))
@@ -31,7 +40,7 @@ const server = spawn('python3', ['-m', 'http.server', '8767'], { cwd: path.join(
   // Inside the iPhone app, a stand-in for its own code gets what WhatsApp and Messages need.
   const inside = await browser.newPage(); inside.on('pageerror', e => errors.push(String(e)))
   await inside.addInitScript(() => { window.sent = []; window.webkit = { messageHandlers: { app: { postMessage: async m => { if (window.refuse) throw new Error('No room'); sent.push(m) } } } } })
-  await inside.goto(site); await inside.setInputFiles('#files', Array(3).fill(picture)); await inside.click('#skipAll')
+  await inside.goto(site); assert.ok(await inside.isVisible('#home') && await inside.isHidden('#more') && await inside.isHidden('#toApp')); await inside.setInputFiles('#files', Array(3).fill(picture)); await inside.click('#skipAll')
   await inside.waitForFunction(() => !document.querySelector('#imessage').disabled && /3 still/.test(document.querySelector('#count').textContent))
   // Save splits in two after a tap or a hold, and closes again with a tap elsewhere or Escape.
   assert.ok(await inside.isHidden('#imessage') && await inside.isHidden('#savePhotos'))
