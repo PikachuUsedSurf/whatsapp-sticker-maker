@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawRect, clampCrop, reshape, snap, thin, nextTry, packs, fileName } from '../rules.js'
 import { squiggle, wavyPill, step } from '../motion.js'
+import { lock, readLink, unlock } from '../share.js'
 
 const mid = { x: 0, y: 0, z: 1 }
 test('a wide picture fills the square and is centred', () =>
@@ -62,4 +63,14 @@ test('knocked stickers bounce, stay on the board and go home', () => {
   assert.ok(most > 30)
   run(1.5, () => ({ hits: true })); run(2.5, () => ({ hits: false }))
   for (const b of all) assert.ok(Math.hypot(b.x - b.homeX, b.y - b.homeY) < 8)
+})
+test('a pack sent to a phone comes back the same, and only with its key', async () => {
+  const big = new Uint8Array(5e6).map((_, i) => i * 7), { id, parts, hash } = await lock({ 'Trip ☀.wastickers': big })
+  assert.equal(parts.length, 2)
+  const link = readLink(hash)
+  assert.deepEqual([link.id, link.count], [id, 2])
+  assert.deepEqual({ ...await unlock(parts, link.key) }, { 'Trip ☀.wastickers': big })
+  await assert.rejects(unlock(parts, new Uint8Array(16)))
+  for (const bad of ['', '#get=', hash + '0', hash.replace('.2.', '.11.')]) assert.equal(readLink(bad), null)
+  await assert.rejects(lock({ a: new Uint8Array(41e6) }), /too big/)
 })

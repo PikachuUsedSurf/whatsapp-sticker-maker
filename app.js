@@ -1,7 +1,8 @@
 import { clampCrop, drawRect, reshape, snap, wrap, packs, fileName, MAX_SECONDS } from './rules.js'
 import { squiggle, wavyPill, step as moveAll } from './motion.js'
 import { inspect, readFrames, filmstrip, makeCanvas } from './media.js'
-import { zipSync, strToU8 } from './vendor/libs.js'
+import { zipSync, strToU8, qrcode } from './vendor/libs.js'
+import { send, receive, readLink } from './share.js'
 import * as store from './store.js'
 
 const $ = id => document.getElementById(id)
@@ -305,7 +306,7 @@ function drawPack() {
   const moving = items.filter(i => i.kind === 'moving').length, still = items.length - moving
   $('count').textContent = left ? `Getting ready: ${items.length - left} of ${items.length} done`
     : `${[still && `${still} still`, moving && `${moving} moving`].filter(Boolean).join(', ')}. Tap one to edit it.`
-  $('savePhotos').disabled = $('whatsapp').disabled = $('imessage').disabled = left > 0 || !ready.length
+  $('savePhotos').disabled = $('whatsapp').disabled = $('sendPhone').disabled = $('imessage').disabled = left > 0 || !ready.length
   $('savePhotos').lastElementChild.textContent = native || canShare(photoFiles(ready)) ? 'Save to Photos' : 'Download stickers'
 }
 
@@ -470,31 +471,71 @@ if (native) {
   $('imessage').hidden = false
   $('packsHelp').textContent = 'WhatsApp keeps still and moving stickers in separate packs.'
 }
+// The file is made before the tap, because Safari only opens its share sheet straight after one.
+function packButton(text, file) {
+  const b = document.createElement('button')
+  b.className = 'big dark'; b.textContent = text
+  b.onclick = () => canShare([file]) ? share([file]) : download(file)
+  return b
+}
 $('whatsapp').onclick = async () => {
   const list = packs(ready()), rows = []
   for (const p of list) {
-    const row = document.createElement('div'), text = document.createElement('p')
+    const row = document.createElement('div'), text = document.createElement('p'), both = list.length > 1
     row.className = 'packrow'
     text.textContent = `${p.kind === 'still' ? 'Still' : 'Moving'} stickers: ${p.items.length}. ${p.problem}`
     row.append(text)
     if (!p.problem) {
-      const b = document.createElement('button'), both = list.length > 1
-      b.className = 'big dark'
       if (native) {
+        const b = document.createElement('button')
+        b.className = 'big dark'
         b.textContent = `Add ${p.kind} pack to WhatsApp`
         b.onclick = () => inApp(b, 'whatsapp', () => whatsappPack(p, both))
-      } else {
-        // Made before the tap, because Safari only opens its share sheet straight after one.
-        const file = await packFile(p, both)
-        b.textContent = `Get ${p.kind} pack`
-        b.onclick = () => canShare([file]) ? share([file]) : download(file)
-      }
-      row.append(b)
+        row.append(b)
+      } else row.append(packButton(`Get ${p.kind} pack`, await packFile(p, both)))
     }
     rows.push(row)
   }
   $('packList').replaceChildren(...rows)
   $('packs').showModal()
+}
+
+// On a computer: put the packs online for a day or so and show a QR code that opens them on a phone.
+$('sendPhone').hidden = !!native
+$('sendPhone').onclick = async () => {
+  const all = packs(ready()), good = all.filter(p => !p.problem)
+  if (!good.length) return $('whatsapp').onclick() // says what is missing
+  $('sendPhone').disabled = true
+  $('qr').replaceChildren(); $('phoneText').textContent = 'Getting your QR code ready'
+  $('phone').showModal()
+  try {
+    const files = {}
+    for (const p of good) { const f = await packFile(p, all.length > 1); files[f.name] = await bytes(f) }
+    const code = qrcode(0, 'M')
+    code.addData(await send(files)); code.make()
+    $('qr').innerHTML = code.createSvgTag({ scalable: true, margin: 0, alt: 'QR code that opens your stickers' })
+    $('phoneText').textContent = ['Point your phone\'s camera at the code and tap the link.', ...all.filter(p => p.problem).map(p => `Your ${p.kind} stickers are not included. ${p.problem}`)].join(' ')
+  } catch (e) { $('phoneText').textContent = e.message || 'The stickers could not be sent. Please try again.' }
+  finally { $('sendPhone').disabled = false }
+}
+// On the phone: the link from the QR code.
+const link = readLink(location.hash)
+if (link) {
+  $('packsTitle').textContent = 'Your stickers are here'
+  $('packsHelp').textContent = 'Loading them now'
+  $('packs').showModal()
+  receive(link).then(files => {
+    $('packsHelp').textContent = 'Tap a pack, then pick Sticker Maker from the list. Add it to WhatsApp from there.'
+    $('getApp').hidden = false
+    $('packList').replaceChildren(...Object.entries(files).map(([name, data]) => {
+      const row = document.createElement('div')
+      row.className = 'packrow'
+      row.append(packButton(`Open ${name.replace(/\.wastickers$/, '')}`, new File([data], name, { type: 'application/octet-stream' })))
+      return row
+    }))
+  }).catch(e => { $('packsHelp').textContent = e.name === 'OperationError' ? 'This link is damaged. Scan the code again.' : e.message })
+  // Closing goes back to the ordinary site.
+  $('packs').addEventListener('close', () => location.replace('/'), { once: true })
 }
 
 // ---------- start ----------

@@ -1,1 +1,14 @@
-{ "type": "module", "private": true, "scripts": { "start": "python3 -m http.server 8000", "test": "node --test test/rules.test.js" } }
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test test/rules.test.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "3.0.1"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0"
+  }
+}
