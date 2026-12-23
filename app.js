@@ -16,6 +16,8 @@ let editing = false // true when a sticker was opened from the pack
 // ---------- small helpers ----------
 let toastTimer
 function toast(text) {
+  // An open window covers the rest of the page, so the message goes inside it.
+  ;(document.querySelector('dialog[open]') ?? document.body).append($('toast'))
   $('toast').hidden = false
   $('toast').textContent = text
   clearTimeout(toastTimer)
@@ -424,19 +426,23 @@ function download(file) {
   document.body.append(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 60000)
 }
-// True once the person has picked somewhere to send the files.
-async function share(files) {
+// True once the person has picked somewhere to send the files. Some browsers say they can share a file and then refuse,
+// so there is always a way to download instead.
+async function share(files, save) {
   try { await navigator.share({ files }); return true }
-  catch (e) { if (e.name !== 'AbortError') toast('Sharing did not work. Please try again.'); return false }
+  catch (e) { if (e.name !== 'AbortError') { await save(); toast('Saved to your downloads instead.') } return false }
 }
 const stickerFiles = async () => ({ files: await Promise.all(ready().map(i => base64(i.out.photo))) })
 $('savePhotos').onclick = async () => {
   if (native) { if (await inApp($('savePhotos'), 'photos', stickerFiles)) $('guide').showModal(); return }
   const files = photoFiles(ready())
-  if (canShare(files)) { if (await share(files)) $('guide').showModal(); return }
-  const zip = {}
-  for (const f of files) zip[f.name] = await bytes(f)
-  download(new File([zipSync(zip, { level: 0 })], `${fileName($('name').value)}.zip`, { type: 'application/zip' }))
+  const save = async () => {
+    const zip = {}
+    for (const f of files) zip[f.name] = await bytes(f)
+    download(new File([zipSync(zip, { level: 0 })], `${fileName($('name').value)}.zip`, { type: 'application/zip' }))
+  }
+  if (!canShare(files)) await save()
+  else if (await share(files, save)) $('guide').showModal()
 }
 
 const packTitle = (kind, both) => $('name').value + (both && kind === 'moving' ? ' (moving)' : '')
@@ -475,7 +481,7 @@ if (native) {
 function packButton(text, file) {
   const b = document.createElement('button')
   b.className = 'big dark'; b.textContent = text
-  b.onclick = () => canShare([file]) ? share([file]) : download(file)
+  b.onclick = () => canShare([file]) ? share([file], () => download(file)) : download(file)
   return b
 }
 $('whatsapp').onclick = async () => {

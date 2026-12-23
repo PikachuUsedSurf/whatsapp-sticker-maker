@@ -15,6 +15,18 @@ const server = spawn('python3', ['-m', 'http.server', '8767'], { cwd: path.join(
   await desk.fill('#turn', '3'); assert.equal(await angle(), '0', 'catches on straight')
   await desk.press('#turn', 'ArrowRight'); assert.equal(await angle(), '5'); await desk.fill('#turn', '30')
   if (shots) await desk.screenshot({ path: `${shots}/turn.png` })
+  // A computer with a touch screen calls itself a touch device, and still gets the slider and the QR code.
+  // Its browser may also agree to share a pack and then refuse, which has to end in a download.
+  const touch = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, isMobile: true, hasTouch: true })).newPage(); touch.on('pageerror', e => errors.push(String(e)))
+  await touch.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => { throw new DOMException('Permission denied', 'NotAllowedError') } })
+  await touch.goto(site); assert.ok(await touch.evaluate(() => matchMedia('(pointer: coarse)').matches))
+  await touch.setInputFiles('#files', Array(3).fill(picture)); await touch.waitForSelector('#turn')
+  assert.ok(await touch.isHidden('.touch')); await touch.click('#skipAll')
+  await touch.waitForFunction(() => /3 still/.test(document.querySelector('#count').textContent)); assert.ok(await touch.isVisible('#sendPhone'))
+  const saved = async (button, end) => { const [d] = await Promise.all([touch.waitForEvent('download'), touch.click(button)]); assert.ok(d.suggestedFilename().endsWith(end)) }
+  await saved('#savePhotos', '.zip')
+  await touch.click('#whatsapp'); await saved('text=Get still pack', '.wastickers'); await touch.waitForSelector('#packs #toast:not([hidden]) >> text=Saved to your downloads')
+  if (shots) await touch.screenshot({ path: `${shots}/touch.png` })
   // Inside the iPhone app, a stand-in for its own code gets what WhatsApp and Messages need.
   const inside = await browser.newPage(); inside.on('pageerror', e => errors.push(String(e)))
   await inside.addInitScript(() => { window.sent = []; window.webkit = { messageHandlers: { app: { postMessage: async m => { if (window.refuse) throw new Error('No room'); sent.push(m) } } } } })
