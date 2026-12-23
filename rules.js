@@ -69,3 +69,33 @@ export function packs(items) {
 }
 
 export const fileName = name => name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 40) || 'Stickers'
+
+// Joins moving WebP files of SIZE×SIZE into one that plays them in turn. Each part's first picture must cover the whole square.
+export function join(parts) {
+  const text = (d, at) => String.fromCharCode(...d.subarray(at, at + 4))
+  const chunk = (name, ...body) => {
+    const size = body.reduce((s, b) => s + b.length, 0), out = new Uint8Array(8 + size + size % 2)
+    out.set([...name].map(c => c.charCodeAt())); new DataView(out.buffer).setUint32(4, size, true)
+    let at = 8
+    for (const b of body) { out.set(b, at); at += b.length }
+    return out
+  }
+  const three = n => [n & 255, n >> 8 & 255, n >> 16 & 255], side = three(SIZE - 1), pictures = []
+  let flags = 2 // moving
+  for (const { file, ms } of parts) {
+    const own = [], bare = [], view = new DataView(file.buffer, file.byteOffset)
+    for (let at = 12; at < file.length;) {
+      const name = text(file, at), size = view.getUint32(at + 4, true), end = at + 8 + size + size % 2
+      if (name === 'VP8X') flags |= file[at + 8] & 16 // has see-through parts
+      if (name === 'ANMF') own.push(file.slice(at, end))
+      if (['ALPH', 'VP8 ', 'VP8L'].includes(name)) bare.push(file.subarray(at, end))
+      at = end
+    }
+    // A part where nothing moves comes out as a still picture.
+    if (!own.length) own.push(chunk('ANMF', [0, 0, 0, 0, 0, 0, ...side, ...side, ...three(ms), 0], ...bare))
+    own[0][23] |= 2 // replace what was there, instead of drawing on top
+    pictures.push(...own)
+  }
+  const head = chunk('VP8X', [flags, 0, 0, 0, ...side, ...side]), loop = chunk('ANIM', [0, 0, 0, 0, 0, 0])
+  return chunk('RIFF', [...'WEBP'].map(c => c.charCodeAt()), head, loop, ...pictures)
+}

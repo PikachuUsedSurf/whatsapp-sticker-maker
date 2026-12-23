@@ -5,7 +5,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stickers-')), f = n => path.j
 const ff = (...a) => sh('ffmpeg', ['-v', 'error', '-y', ...a])
 ff('-f', 'lavfi', '-i', 'testsrc=s=900x600', '-frames:v', '1', f('photo.jpg'))
 ff('-f', 'lavfi', '-i', 'testsrc=s=300x400:r=10:d=2', f('move.gif'))
-ff('-f', 'lavfi', '-i', 'testsrc2=s=360x360:r=30:d=4', '-c:v', 'libvpx', '-b:v', '1M', f('calm.webm'))
+ff('-f', 'lavfi', '-i', 'testsrc2=s=360x360:r=60:d=4', '-c:v', 'libvpx', '-b:v', '1M', f('fast.webm'))
+ff('-f', 'lavfi', '-i', 'testsrc2=s=360x360:r=30:d=0.5,tpad=stop_mode=clone:stop_duration=5', '-c:v', 'libvpx', '-b:v', '1M', f('freeze.webm'))
 ff('-f', 'lavfi', '-i', 'testsrc=s=300x300', '-frames:v', '1', f('one.gif'))
 ff('-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=25:d=12,noise=alls=60:allf=t', '-c:v', 'libvpx', '-b:v', '4M', '-deadline', 'realtime', f('noisy.webm'))
 fs.writeFileSync(f('bad.jpg'), 'not a picture')
@@ -22,14 +23,24 @@ const root = path.join(__dirname, '..'), server = spawn('python3', ['-m', 'http.
   const shot = n => shots && page.waitForTimeout(700).then(() => page.screenshot({ path: `${shots}/${n}.png` }))
   const settled = () => page.waitForFunction(() => /still|moving/.test(document.querySelector('#count').textContent), null, { timeout: 60000 })
   await page.goto(site); await shot('1-home')
-  // Three seconds of video gives 90 pictures, each different from the one before.
+  // Videos keep the speed they were filmed at. Long ones are joined from parts, also with see-through edges or when nothing moves.
   const other = await (await browser.newContext()).newPage()
-  await other.goto(site); await other.setContent('<input type=file>'); await other.setInputFiles('input', f('calm.webm'))
-  assert.equal(await other.evaluate(async () => {
-    const { inspect, readFrames } = await import('/media.js'), file = document.querySelector('input').files[0]
-    const { frames } = await readFrames({ ...await inspect(file), file, crop: { x: 0, y: 0, z: 1, r: 0 } }), all = frames.map(x => new Uint32Array(x.data))
-    return all.filter((d, i) => !i || d.some((c, k) => c !== all[i - 1][k])).length
-  }), 90)
+  for (const [name, len, caught, fewest] of [['fast.webm', 3, 180, 90], ['freeze.webm', 5, 150, 2]]) {
+    await other.goto(site); await other.setContent('<input type=file>'); await other.setInputFiles('input', f(name))
+    const made = await other.evaluate(async len => {
+      const { inspect, readFrames } = await import('/media.js'), file = document.querySelector('input').files[0]
+      const { frames } = await readFrames({ ...await inspect(file), file, len, crop: { x: 0, y: 0, z: .6, r: 0 } }), all = frames.map(x => new Uint32Array(x.data))
+      const different = all.filter((d, i) => !i || d.some((c, k) => c !== all[i - 1][k])).length
+      const worker = new Worker('/worker.js', { type: 'module' }), out = await new Promise(ok => { worker.onmessage = e => ok(e.data); worker.postMessage({ id: 1, kind: 'moving', frames, video: true }) })
+      return { caught: frames.length, different, error: out.error, webp: [...out.webp || []] }
+    }, len)
+    assert.equal(made.error, undefined); assert.equal(made.caught, caught); if (name === 'fast.webm') assert.equal(made.different, caught)
+    fs.writeFileSync(f('joined.webp'), Buffer.from(made.webp))
+    // Also gives how see-through the edge is, and whether the middle is filled, in the worst picture.
+    const [frames, ms, edge, middle] = sh('python3', ['-c', 'import sys;from PIL import Image;i=Image.open(sys.argv[1]);t=0;e=0;m=255\nfor k in range(i.n_frames):\n  i.seek(k);a=i.convert("RGBA");t+=i.info["duration"];e=max(e,a.getpixel((256,20))[3]);m=min(m,a.getpixel((256,256))[3])\nprint(i.n_frames,t,e,m)', f('joined.webp')]).toString().trim().split(' ').map(Number)
+    console.log(name, Math.round(made.webp.length / 1024) + ' KB, frames/ms/edge/middle:', frames, ms, edge, middle)
+    assert.ok(made.webp.length <= 500 * 1024 && frames >= fewest && Math.abs(ms - len * 1000) < 20 && edge === 0 && middle === 255)
+  }
   await other.close()
   const add = await page.locator('#home .big').boundingBox()
   assert.ok(add.y + add.height <= page.viewportSize().height, 'the Add button is on the first screen')

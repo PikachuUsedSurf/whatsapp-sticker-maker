@@ -2,8 +2,8 @@
 import { parseGIF, decompressFrame } from './vendor/libs.js'
 import { SIZE, MAX_SECONDS, drawRect, thin } from './rules.js'
 
-// shortcut: 120 frames is 120 MB of raw pixels, plus copies; stream frames to the worker to allow more.
-const MAX_FRAMES = 120
+// shortcut: 180 frames is 180 MB of raw pixels; stream frames to the worker if iPhones run out of memory.
+const MAX_FRAMES = 180
 const MAX_SIDE = 4096
 
 export const makeCanvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h })
@@ -14,6 +14,16 @@ export const once = (el, good, ms = 15000) => new Promise((ok, no) => {
   el.addEventListener(good, () => end(ok), { signal: stop.signal })
   el.addEventListener('error', () => end(no, new Error('Could not open this file')), { signal: stop.signal })
 })
+
+// Finds how many pictures a second a video was filmed at, up to 60, by looking at which ones turn up over a few tiny steps.
+async function filmedAt(v, start) {
+  const seen = new Set()
+  for (let i = 0; i <= 8; i++) seen.add(await seek(v, start + i / 60 + .004))
+  seen.delete(undefined)
+  const times = [...seen].sort((a, b) => a - b), rate = (times.length - 1) / (times.at(-1) - times[0])
+  if (!(rate > 0)) return { rate: 30, first: start }
+  return { rate: [10, 12, 15, 20, 24, 25, 30, 48, 50, 60].reduce((a, b) => Math.abs(b - rate) < Math.abs(a - rate) ? b : a), first: times[0] }
+}
 
 async function openImage(file) {
   const img = new Image()
@@ -42,12 +52,13 @@ async function openVideo(file) {
 }
 function closeVideo(v) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load() }
 
+// Gives the time of the picture now showing, if the browser tells.
 async function seek(v, t) {
-  const done = once(v, 'seeked'), shown = new Promise(ok => v.requestVideoFrameCallback?.(ok))
+  const done = once(v, 'seeked'), shown = new Promise(ok => v.requestVideoFrameCallback?.((now, about) => ok(about.mediaTime)))
   v.currentTime = Math.min(t, v.duration - 0.01)
   await done
   // Safari can say it has moved while still showing the old picture. Not every jump reports a new one, so don't wait long.
-  await Promise.race([shown, new Promise(ok => setTimeout(ok, 100))])
+  return Promise.race([shown, new Promise(ok => setTimeout(ok, 100))])
 }
 
 // Browsers treat GIF delays under 20 ms as 100 ms, so do the same.
@@ -140,13 +151,14 @@ export async function readFrames(item) {
 
   const v = await openVideo(item.file)
   try {
-    // iPhones film 30 or 60 pictures a second. These speeds divide into that evenly, so the movement doesn't stutter.
-    const speed = [30, 15, 10].find(s => item.len * s <= MAX_FRAMES)
-    const n = Math.max(2, Math.round(item.len * speed)), step = item.len / n
+    // The speed it was filmed at, or an even part of that, so the movement doesn't stutter.
+    let { rate, first } = await filmedAt(v, item.start)
+    while (item.len * rate > MAX_FRAMES) rate /= 2
+    const n = Math.max(2, Math.round(item.len * rate)), at = i => Math.round(i * 1000 / rate)
     const frames = []
     for (let i = 0; i < n; i++) {
-      await seek(v, item.start + i * step + .008) // just inside a picture, because landing on its edge can give the one before
-      frames.push({ data: paint(v), ms: Math.round(step * 1000) })
+      await seek(v, first + i / rate + .008) // just inside a picture, because landing on its edge can give the one before
+      frames.push({ data: paint(v), ms: at(i + 1) - at(i) })
     }
     return { canvas, frames }
   } finally { closeVideo(v) }

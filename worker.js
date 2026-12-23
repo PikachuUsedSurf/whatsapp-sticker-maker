@@ -1,9 +1,23 @@
 // Turns raw frames into files, away from the screen's own thread so animations stay smooth.
 import WebP from './vendor/webp-wasm.js'
 import { GIFEncoder, quantize, applyPalette } from './vendor/libs.js'
-import { SIZE, LIMIT, nextTry, thin } from './rules.js'
+import { SIZE, LIMIT, nextTry, thin, join } from './rules.js'
 
+// Long clips are made in parts and joined, because the encoder needs its own copy of every picture it is working on.
+const PART = 60
 function encode(webp, frames, quality) {
+  if (frames.length <= PART) return encodePart(webp, frames, quality)
+  const parts = []
+  for (let i = 0; i < frames.length; i += PART) {
+    const part = frames.slice(i, i + PART)
+    // The encoder trims see-through edges. Nearly see-through corners stop that, so each part fully covers the one before.
+    for (const at of [3, SIZE * SIZE * 4 - 1]) part[0].data[at] ||= 1
+    parts.push({ file: encodePart(webp, part, quality), ms: part.reduce((s, f) => s + f.ms, 0) })
+  }
+  return join(parts)
+}
+
+function encodePart(webp, frames, quality) {
   const list = new webp.VectorWebPAnimationFrame()
   for (const f of frames) list.push_back({ duration: f.ms, data: f.data, config: { lossless: 0, quality }, has_config: true })
   const out = frames.length > 1
@@ -48,13 +62,13 @@ function makeGif(frames) {
   return gif.bytes()
 }
 
-onmessage = async ({ data: { id, kind, frames } }) => {
+onmessage = async ({ data: { id, kind, frames, video } }) => {
   try {
     // A fresh copy per sticker hands its memory back to the phone afterwards.
     const webp = await WebP()
     const list = frames.map(f => ({ ms: f.ms, data: new Uint8Array(f.data) }))
-    // GIFs count time in hundredths of a second, so 30 pictures a second would play too fast, and be huge.
-    const gifList = list[0].ms === 33 ? thin(list, Math.ceil(list.length / 2)) : list
+    // GIFs count time in hundredths of a second, so a fast video would play at the wrong speed, and be huge.
+    const gifList = video ? thin(list, Math.ceil(list.reduce((s, f) => s + f.ms, 0) / 60)) : list
     postMessage({ id, webp: fitWebp(webp, list, LIMIT[kind]), gif: kind === 'moving' ? makeGif(gifList) : null })
   } catch (e) { postMessage({ id, error: e?.message || 'Could not make this sticker' }) }
 }
