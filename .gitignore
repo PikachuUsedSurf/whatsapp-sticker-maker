@@ -1,0 +1,9 @@
+node_modules/
+public/
+ios/build/
+ios/Payload/
+ios/*.xcodeproj/
+ios/*.ipa
+ios/App/Info.plist
+ios/Messages/Info.plist
+ios/Shared/Group.entitlements

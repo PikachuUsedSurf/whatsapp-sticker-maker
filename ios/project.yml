@@ -1,0 +1,64 @@
+# XcodeGen turns this into the Xcode project, so there is no big generated file to keep.
+name: StickerMaker
+options:
+  bundleIdPrefix: app.peelsheet
+  deploymentTarget: { iOS: "16.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  StickerMaker:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - { path: ../public, type: folder, buildPhase: resources }
+    dependencies:
+      - target: StickerMessages
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.peelsheet.stickers
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Sticker maker
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        LSApplicationQueriesSchemes: [whatsapp]
+        NSPhotoLibraryAddUsageDescription: Saves the stickers you made to Photos.
+        NSCameraUsageDescription: Takes a picture to turn into a sticker.
+        NSMicrophoneUsageDescription: The camera asks for this when you record a video. Stickers have no sound.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements:
+      path: Shared/Group.entitlements
+      properties: { com.apple.security.application-groups: [group.app.peelsheet.stickers] }
+  StickerMessages:
+    type: app-extension.messages
+    platform: iOS
+    sources:
+      - Messages
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.peelsheet.stickers.messages
+        ASSETCATALOG_COMPILER_APPICON_NAME: iMessage App Icon
+    info:
+      path: Messages/Info.plist
+      properties:
+        CFBundleDisplayName: Sticker maker
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.message-payload-provider
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
+    entitlements:
+      path: Shared/Group.entitlements
+      properties: { com.apple.security.application-groups: [group.app.peelsheet.stickers] }

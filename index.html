@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sticker maker</title>
+<meta name="description" content="Turn photos, GIFs and videos into WhatsApp and iMessage stickers on your phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff9ac6">
+<link rel="icon" href="art/frog.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<input id="files" type="file" accept="image/*,video/*" multiple hidden>
+
+<main id="home" class="screen">
+  <div class="sheet" aria-hidden="true">
+    <img src="art/frog.svg" alt=""><img src="art/cake.svg" alt=""><img src="art/dog.svg" alt="">
+    <img src="art/cat.svg" alt=""><img src="art/ramen.svg" alt=""><img src="art/duck.svg" alt="">
+    <svg class="curl" viewBox="0 0 112 112"><path d="M112 0v112H0z" fill="var(--pink)"/><path d="M112 0C82 0 46 10 32 28 16 48 4 82 0 112z" fill="#ffe3ef"/><path d="M112 0C92 8 70 24 54 42 34 62 12 88 0 112z" fill="#e889b3"/></svg>
+  </div>
+  <h1>Make stickers</h1>
+  <p>Pick photos, GIFs or videos. They stay on this device.</p>
+  <button class="big dark" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add pictures</button>
+</main>
+
+<main id="crop" class="screen" hidden>
+  <header>
+    <button class="icon" id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1 id="cropTitle" tabindex="-1">Crop</h1>
+    <button class="link" id="skipAll">Skip all</button>
+  </header>
+  <div class="card" id="card">
+    <div id="frame" tabindex="0" role="group" aria-label="Picture position. Arrow keys move it, plus and minus zoom, square brackets turn."></div>
+  </div>
+  <div class="shape">
+    <div class="row"><label for="zoom">Zoom</label><span class="touch">Twist with two fingers to turn</span></div>
+    <div class="line"><svg aria-hidden="true"><path/><path/></svg><input id="zoom" type="range" min="40" max="400"></div>
+    <div class="turn">
+      <label for="turn" id="turnText">Turn 0°</label>
+      <div class="line"><svg aria-hidden="true"><path/><path/></svg><input id="turn" type="range" min="-180" max="180" value="0" aria-label="Turn"></div>
+    </div>
+  </div>
+  <div class="field" id="clip">
+    <div class="row"><span id="clipText"></span><select id="len" aria-label="Clip length"></select></div>
+    <div class="film"><input id="start" type="range" min="0" step="0.1" aria-label="Where the clip starts"><canvas id="strip" width="700" height="108"></canvas><i id="window"></i></div>
+  </div>
+  <div class="pair"><button class="big light" id="skip">Skip</button><button class="big dark" id="next">Next</button></div>
+</main>
+
+<main id="pack" class="screen" hidden>
+  <header>
+    <input id="name" class="title" aria-label="Pack name" maxlength="40" autocomplete="off" enterkeyhint="done">
+    <button class="link" id="clear">Start over</button>
+  </header>
+  <div class="board"><ul id="grid"></ul><p id="count" role="status"></p></div>
+  <button class="big dark" id="savePhotos"><svg class="wavy" aria-hidden="true"><path/></svg><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Save to Photos</span></button>
+  <button class="big light" id="whatsapp"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></svg>WhatsApp packs</button>
+  <button class="big light" id="imessage" hidden><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 3 9 7s-4 7-9 7l-5 3 1-4c-3-1-5-3-5-6 0-4 4-7 9-7z"/></svg>Put in iMessage</button>
+</main>
+
+<dialog id="guide" aria-labelledby="guideTitle">
+  <h2 id="guideTitle">Now turn them into stickers</h2>
+  <div class="demo" aria-hidden="true"><img src="art/dog.svg" alt=""><i></i><b>Add Sticker</b></div>
+  <ol><li>Open the picture in Photos.</li><li>Hold your finger on it, then tap <strong>Add Sticker</strong>.</li><li>In a chat, open the emoji keyboard to find your stickers.</li></ol>
+  <p>If a moving one turns still, send its GIF as a picture instead.</p>
+  <form method="dialog"><button class="big dark">Got it</button></form>
+</dialog>
+
+<dialog id="packs" aria-labelledby="packsTitle">
+  <h2 id="packsTitle">WhatsApp packs</h2>
+  <p id="packsHelp">WhatsApp only takes packs from an app. Get the pack file, then open it in a free sticker app such as Sticker Maker.</p>
+  <div id="packList"></div>
+  <form method="dialog"><button class="big light">Close</button></form>
+</dialog>
+
+<dialog id="sure" aria-labelledby="sureTitle">
+  <h2 id="sureTitle">Start over?</h2>
+  <p>This removes every sticker in this pack. Anything already saved to Photos stays there.</p>
+  <form method="dialog" class="pair"><button class="big light">Keep pack</button><button class="big dark" value="yes">Remove all</button></form>
+</dialog>
+
+<div id="busy" role="status" hidden></div>
+<div id="toast" role="alert" hidden></div>
+</body>
+</html>
