@@ -5,6 +5,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stickers-')), f = n => path.j
 const ff = (...a) => sh('ffmpeg', ['-v', 'error', '-y', ...a])
 ff('-f', 'lavfi', '-i', 'testsrc=s=900x600', '-frames:v', '1', f('photo.jpg'))
 ff('-f', 'lavfi', '-i', 'testsrc=s=300x400:r=10:d=2', f('move.gif'))
+ff('-f', 'lavfi', '-i', 'testsrc2=s=360x360:r=30:d=4', '-c:v', 'libvpx', '-b:v', '1M', f('calm.webm'))
 ff('-f', 'lavfi', '-i', 'testsrc=s=300x300', '-frames:v', '1', f('one.gif'))
 ff('-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=25:d=12,noise=alls=60:allf=t', '-c:v', 'libvpx', '-b:v', '4M', '-deadline', 'realtime', f('noisy.webm'))
 fs.writeFileSync(f('bad.jpg'), 'not a picture')
@@ -21,6 +22,15 @@ const root = path.join(__dirname, '..'), server = spawn('python3', ['-m', 'http.
   const shot = n => shots && page.waitForTimeout(700).then(() => page.screenshot({ path: `${shots}/${n}.png` }))
   const settled = () => page.waitForFunction(() => /still|moving/.test(document.querySelector('#count').textContent), null, { timeout: 60000 })
   await page.goto(site); await shot('1-home')
+  // Three seconds of video gives 90 pictures, each different from the one before.
+  const other = await (await browser.newContext()).newPage()
+  await other.goto(site); await other.setContent('<input type=file>'); await other.setInputFiles('input', f('calm.webm'))
+  assert.equal(await other.evaluate(async () => {
+    const { inspect, readFrames } = await import('/media.js'), file = document.querySelector('input').files[0]
+    const { frames } = await readFrames({ ...await inspect(file), file, crop: { x: 0, y: 0, z: 1, r: 0 } }), all = frames.map(x => new Uint32Array(x.data))
+    return all.filter((d, i) => !i || d.some((c, k) => c !== all[i - 1][k])).length
+  }), 90)
+  await other.close()
   const add = await page.locator('#home .big').boundingBox()
   assert.ok(add.y + add.height <= page.viewportSize().height, 'the Add button is on the first screen')
   await page.setInputFiles('#files', ['photo.jpg', 'bad.jpg', 'move.gif', 'one.gif', 'noisy.webm'].map(f))

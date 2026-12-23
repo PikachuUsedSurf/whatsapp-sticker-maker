@@ -2,8 +2,8 @@
 import { parseGIF, decompressFrame } from './vendor/libs.js'
 import { SIZE, MAX_SECONDS, drawRect, thin } from './rules.js'
 
-// shortcut: 80 frames keeps an iPhone's memory use near 80 MB; stream frames to the worker to allow more.
-const MAX_FRAMES = 80
+// shortcut: 120 frames is 120 MB of raw pixels, plus copies; stream frames to the worker to allow more.
+const MAX_FRAMES = 120
 const MAX_SIDE = 4096
 
 export const makeCanvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h })
@@ -43,9 +43,11 @@ async function openVideo(file) {
 function closeVideo(v) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load() }
 
 async function seek(v, t) {
-  const done = once(v, 'seeked')
+  const done = once(v, 'seeked'), shown = new Promise(ok => v.requestVideoFrameCallback?.(ok))
   v.currentTime = Math.min(t, v.duration - 0.01)
   await done
+  // Safari can say it has moved while still showing the old picture. Not every jump reports a new one, so don't wait long.
+  await Promise.race([shown, new Promise(ok => setTimeout(ok, 100))])
 }
 
 // Browsers treat GIF delays under 20 ms as 100 ms, so do the same.
@@ -139,7 +141,7 @@ export async function readFrames(item) {
   const v = await openVideo(item.file)
   try {
     // iPhones film 30 or 60 pictures a second. These speeds divide into that evenly, so the movement doesn't stutter.
-    const speed = [15, 10, 7.5].find(s => item.len * s <= MAX_FRAMES)
+    const speed = [30, 15, 10].find(s => item.len * s <= MAX_FRAMES)
     const n = Math.max(2, Math.round(item.len * speed)), step = item.len / n
     const frames = []
     for (let i = 0; i < n; i++) {

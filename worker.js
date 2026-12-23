@@ -53,6 +53,8 @@ onmessage = async ({ data: { id, kind, frames } }) => {
     // A fresh copy per sticker hands its memory back to the phone afterwards.
     const webp = await WebP()
     const list = frames.map(f => ({ ms: f.ms, data: new Uint8Array(f.data) }))
-    postMessage({ id, webp: fitWebp(webp, list, LIMIT[kind]), gif: kind === 'moving' ? makeGif(list) : null })
+    // GIFs count time in hundredths of a second, so 30 pictures a second would play too fast, and be huge.
+    const gifList = list[0].ms === 33 ? thin(list, Math.ceil(list.length / 2)) : list
+    postMessage({ id, webp: fitWebp(webp, list, LIMIT[kind]), gif: kind === 'moving' ? makeGif(gifList) : null })
   } catch (e) { postMessage({ id, error: e?.message || 'Could not make this sticker' }) }
 }

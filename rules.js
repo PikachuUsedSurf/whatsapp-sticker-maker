@@ -50,7 +50,7 @@ export function thin(frames, max) {
   return out
 }
 
-// After a file came out too big: try lower quality, then two thirds of the frames. null means give up.
+// After a file came out too big: try lower quality, then fewer frames. null means give up.
 export function nextTry({ quality, frames }, bytes, limit) {
   const q = Math.floor(Math.min(quality - 3, quality * (limit / bytes) ** 2))
   if (q >= 8) return { quality: q, frames }
