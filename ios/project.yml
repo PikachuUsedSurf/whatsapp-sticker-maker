@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.2"
+    CURRENT_PROJECT_VERSION: "4"
     TARGETED_DEVICE_FAMILY: "1,2"
     GENERATE_INFOPLIST_FILE: NO
 targets:
@@ -22,12 +22,12 @@ targets:
       - target: StickerMessages
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.peelsheet.stickers
+        PRODUCT_BUNDLE_IDENTIFIER: app.peelsheet.stickers # never change this: iPhones would see a new app, without the saved packs
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Sticker maker
+        CFBundleDisplayName: Meowstamp
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -53,7 +53,7 @@ targets:
     info:
       path: Messages/Info.plist
       properties:
-        CFBundleDisplayName: Sticker maker
+        CFBundleDisplayName: Meowstamp
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

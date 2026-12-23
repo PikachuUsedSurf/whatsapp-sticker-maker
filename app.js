@@ -406,8 +406,8 @@ function drawPack() {
   const moving = items.filter(i => i.kind === 'moving').length, still = items.length - moving
   $('count').textContent = left ? `Getting ready: ${items.length - left} of ${items.length} done`
     : `${[still && `${still} still`, moving && `${moving} moving`].filter(Boolean).join(', ')}. Tap one to edit it.`
-  $('savePhotos').disabled = $('whatsapp').disabled = $('sendPhone').disabled = $('imessage').disabled = left > 0 || !ready.length
-  $('savePhotos').lastElementChild.textContent = native || canShare(photoFiles(ready)) ? 'Save to Photos' : 'Download stickers'
+  $('savePhotos').disabled = $('whatsapp').disabled = $('sendPhone').disabled = $('imessage').disabled = $('split').disabled = left > 0 || !ready.length
+  $('savePhotos').lastElementChild.textContent = native ? 'Photos' : canShare(photoFiles(ready)) ? 'Save to Photos' : 'Download stickers'
 }
 
 // ---------- everything that moves on its own ----------
@@ -445,8 +445,7 @@ function draw(ms) {
       loose.setAttribute('d', squiggle(at, w - 4, 22, time))
     }
   } else if (!$('pack').hidden) {
-    const b = $('savePhotos')
-    b.firstElementChild.firstElementChild.setAttribute('d', wavyPill(b.clientWidth, b.clientHeight, time))
+    for (const b of $('save').children) if (b.clientWidth) b.firstElementChild.firstElementChild.setAttribute('d', wavyPill(b.clientWidth, b.clientHeight, time))
     if (!calm.matches) moveAll([...bodies.values()], (ms - last) / 1000, time, box, { held, hand, hits: held || ms < bumpUntil })
     for (const s of bodies.values()) {
       s.li.style.transform = calm.matches ? '' : `translate(${s.x - s.homeX}px, ${s.y - s.homeY}px) rotate(${s.a}deg)`
@@ -508,9 +507,11 @@ $('clear').onclick = () => native ? showShelf() : askFirst(() => {
 
 // ---------- the shelf of saved packs, in the app ----------
 // Every sticker is saved as it changes and knows its pack, so a pack exists as long as it has stickers.
+const FACE = '<svg class="face" viewBox="0 0 72 26" aria-hidden="true"><path class="eyes" d="M18 8v3M54 8v3"/><path d="M29 14c0 6 7 6 7 0 0 6 7 6 7 0M2 12l8 2M2 21l8-2M70 12l-8 2M70 21l-8-2"/></svg>'
 const packOf = it => it.pack ?? 0 // Stickers saved by the first version have no pack.
 function openPack(id, stickers) {
   pack = id; items = stickers
+  seen.clear() // so the stickers stamp themselves onto the sheet again
   try { localStorage.setItem('pack', id) } catch {}
   $('name').value = nameOf(id)
   showPack()
@@ -522,17 +523,30 @@ async function showShelf() {
   try { all = await store.loadAll() } catch { return toast("Your saved packs couldn't be opened. Please try again.") }
   if (!all.length) { items = []; return showHome() }
   const shelf = all.reduce((m, it) => m.set(packOf(it), [...m.get(packOf(it)) ?? [], it]), new Map())
+  const oldest = [...shelf.keys()].sort((a, b) => a - b)
   // The pack with the newest sticker comes first.
   $('shelfList').replaceChildren(...[...shelf].sort((a, b) => b[1].at(-1).id - a[1].at(-1).id).map(([id, stickers]) => {
     const li = document.createElement('li'), open = document.createElement('button'), bin = document.createElement('button')
-    const img = new Image(), name = document.createElement('strong'), count = document.createElement('span'), cover = stickers.find(i => i.out)
-    img.alt = ''; img.src = cover ? picture(cover.out.webp) : 'art/frog.svg'
+    const name = document.createElement('strong'), count = document.createElement('span'), covers = stickers.filter(i => i.out).slice(0, 3)
+    // The pack's own stickers peek out from behind a cat.
+    const peek = (covers.length ? covers.map(i => picture(i.out.webp)) : ['art/cat.svg']).map(src => Object.assign(new Image(), { alt: '', src }))
+    li.className = `cat fur${oldest.indexOf(id) % 4}`
+    li.style.setProperty('--wait', `${-(id % 47) / 10}s`) // so they don't all blink at once
     name.textContent = nameOf(id)
     count.textContent = `${stickers.length} sticker${stickers.length > 1 ? 's' : ''}`
-    open.className = 'open'; open.append(img, name, count)
-    open.onclick = () => openPack(id, stickers)
-    bin.className = 'icon'; bin.ariaLabel = `Delete ${nameOf(id)}`
-    bin.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>'
+    open.className = 'open'; open.append(...peek, name, count)
+    open.insertAdjacentHTML('beforeend', FACE)
+    open.onclick = async () => {
+      if (leaving) return
+      leaving = true
+      // The cat ducks and its stickers jump out.
+      move(li, [{ transform: 'none' }, { transform: 'scale(1.06, .88)', offset: .35 }, { transform: 'scale(.97, 1.05)' }], 340)
+      await Promise.all(peek.map((img, i) => move(img, [{ transform: 'none' }, { transform: `translate(${(i - (peek.length - 1) / 2) * 24}px, -46px) scale(1.2)` }], 340)))
+      leaving = false
+      openPack(id, stickers)
+    }
+    bin.className = 'delete'; bin.ariaLabel = `Delete ${nameOf(id)}`
+    bin.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
     bin.onclick = () => {
       $('sureTitle').textContent = `Delete ${nameOf(id)}?`
       $('sureText').textContent = 'This deletes the pack from this app. Stickers already in WhatsApp, iMessage or Photos stay there.'
@@ -565,7 +579,7 @@ const native = window.webkit?.messageHandlers?.app
 if (native) {
   document.body.classList.add('app')
   $('touchHelp').textContent = 'Pinch to zoom, twist to turn'
-  $('clear').textContent = 'My packs'
+  $('clear').textContent = 'My packs'; $('clear').className = 'cat'
   // Asks the iPhone not to clear the saved packs when it runs low on space.
   navigator.storage?.persist?.().catch(() => {})
 }
@@ -573,10 +587,12 @@ const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.o
 // Runs something in the app while the button waits. Gives true if it worked, and shows the reason if not.
 async function inApp(button, action, makeData) {
   button.disabled = true
-  try { await native.postMessage({ action, ...await makeData() }); return true }
+  try { await native.postMessage({ action, ...await makeData() }); hop(); return true }
   catch (e) { $('packs').close(); toast(e.message || 'That did not work. Please try again.'); return false }
   finally { button.disabled = false }
 }
+// Every sticker jumps for joy. They land back in place by themselves.
+function hop() { for (const s of bodies.values()) { s.vy = -500; s.va = s.phase % 2 < 1 ? 90 : -90 } }
 const bytes = async blob => new Uint8Array(await blob.arrayBuffer())
 
 function download(file) {
@@ -615,7 +631,7 @@ async function trayPicture(list) {
 }
 async function packFile({ items: list, kind }, both) {
   const title = packTitle(kind, both)
-  const zip = { 'title.txt': strToU8(title), 'author.txt': strToU8('Sticker maker'), 'tray.png': await bytes(await trayPicture(list)) }
+  const zip = { 'title.txt': strToU8(title), 'author.txt': strToU8('Meowstamp'), 'tray.png': await bytes(await trayPicture(list)) }
   for (const [i, it] of list.entries()) zip[`sticker_${String(i + 1).padStart(2, '0')}.webp`] = await bytes(it.out.webp)
   return new File([zipSync(zip, { level: 0 })], `${fileName(title)}.wastickers`, { type: 'application/octet-stream' })
 }
@@ -623,17 +639,30 @@ async function packFile({ items: list, kind }, both) {
 async function whatsappPack({ items: list, kind }, both) {
   return { pack: {
     // Named after its first sticker, so sending the pack again updates it instead of adding a twin.
-    identifier: `pack-${list[0].id}-${kind}`, name: packTitle(kind, both), publisher: 'Sticker maker',
+    identifier: `pack-${list[0].id}-${kind}`, name: packTitle(kind, both), publisher: 'Meowstamp',
     tray_image: await base64(await trayPicture(list)),
     ...kind === 'moving' && { animated_sticker_pack: true },
     stickers: await Promise.all(list.map(async i => ({ image_data: await base64(i.out.webp), emojis: ['😀'], ...i.out.sound && { sound_data: await base64(i.out.sound) } })))
   } }
 }
+// In the app, Save pulls apart into two buttons. A tap does it as well as a hold, so nobody has to find out about holding.
+let holding
+function split(open) {
+  $('save').classList.toggle('apart', open)
+  if (open) $('savePhotos').focus({ preventScroll: true })
+}
+$('split').onclick = () => split(true)
+$('split').onpointerdown = () => { holding = setTimeout(split, 300, true) }
+$('split').onpointerup = $('split').onpointercancel = $('split').onpointerleave = () => clearTimeout(holding)
+$('split').oncontextmenu = e => e.preventDefault()
+addEventListener('pointerdown', e => { if (!$('save').contains(e.target)) split(false) })
+$('save').onkeydown = e => { if (e.key === 'Escape' && $('save').classList.contains('apart')) { split(false); $('split').focus() } }
 $('imessage').onclick = async () => {
-  if (await inApp($('imessage'), 'imessage', stickerFiles)) toast('Done. In Messages, tap + and choose Sticker maker.')
+  if (await inApp($('imessage'), 'imessage', stickerFiles)) toast('Done. In Messages, tap + and choose Meowstamp.')
 }
 if (native) {
-  $('imessage').hidden = false
+  $('imessage').hidden = $('split').hidden = false
+  $('savePhotos').ariaLabel = 'Save to Photos'
   $('packsHelp').textContent = 'WhatsApp keeps still and moving stickers in separate packs.'
 }
 // The file is made before the tap, because Safari only opens its share sheet straight after one.
@@ -701,6 +730,11 @@ if (link) {
   }).catch(e => { $('packsHelp').textContent = e.name === 'OperationError' ? 'This link is damaged. Scan the code again.' : e.message })
   // Closing goes back to the ordinary site.
   $('packs').addEventListener('close', () => location.replace('/'), { once: true })
+}
+
+// The stickers on the first page wobble when poked.
+document.querySelector('.sheet').onpointerdown = e => {
+  if (e.target.matches('img')) move(e.target, [{ transform: 'none' }, { transform: 'scale(1.2, .8) rotate(-10deg)' }, { transform: 'scale(.9, 1.15) rotate(8deg)' }, { transform: 'scale(1.06) rotate(-4deg)' }, { transform: 'none' }], 600)
 }
 
 // ---------- start ----------

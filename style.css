@@ -5,7 +5,7 @@
 :root {
   color-scheme: light;
   --pink: #ff9ac6; --ink: #4a0d2b; --red: #d92b2b;
-  --out: cubic-bezier(.16, 1, .3, 1);
+  --out: cubic-bezier(.16, 1, .3, 1); --boing: cubic-bezier(.3, 2.2, .5, 1);
   --shadow: 0 18px 34px rgb(74 13 43 / .28);
 }
 * { box-sizing: border-box; min-width: 0 }
@@ -18,8 +18,8 @@ h1:focus { outline: none }
 p { margin: 0 }
 svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
 button, select, input { font: inherit; color: inherit }
-button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; transition: scale .18s var(--out) }
-button:active { scale: .95 }
+button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; transition: scale .4s var(--boing) }
+button:active { scale: .92; transition: scale .1s var(--out) }
 button:disabled { cursor: default; opacity: .6; scale: 1 }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px }
 
@@ -29,6 +29,15 @@ button:disabled { cursor: default; opacity: .6; scale: 1 }
 .link { min-height: 44px; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap }
 .icon { width: 44px; height: 44px; display: grid; place-items: center; margin-left: -12px }
 .icon svg { width: 28px; height: 28px }
+
+/* Anything can be a cat: two ears that twitch now and then, tucked behind the top edge. */
+.cat { --fur: #fff; position: relative; background: var(--fur) }
+.cat::before, .cat::after { content: ''; position: absolute; z-index: -1; bottom: calc(100% - var(--ear) * .36); left: 5%; width: var(--ear); height: var(--ear); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M10 30c-1-10 0-15 2-17 4 2 12 11 15 17z' fill='%23ff9ac6'/%3E%3C/svg%3E") var(--fur); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M3 40C1 22 4 8 9 4c3-3 7 0 13 7 8 9 15 19 17 29z' fill='%23000'/%3E%3C/svg%3E"); transform-origin: 50% 90%; animation: twitch 5s var(--wait, 0s) infinite }
+.cat::after { left: auto; right: 5%; scale: -1 1 }
+@keyframes twitch { 0%, 88%, 100% { transform: none } 91%, 96% { transform: rotate(-14deg) } 93.5% { transform: rotate(6deg) } }
+button.cat { --ear: 24px; isolation: isolate; flex: none; min-height: 44px; padding: 0 20px; border-radius: 22px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 14px rgb(74 13 43 / .22) }
+button#toShelf { align-self: center; margin-top: 10px }
+
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px }
 
@@ -46,7 +55,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .sheet img:nth-child(4) { animation-delay: .24s } .sheet img:nth-child(5) { animation-delay: .32s }
 .sheet img:nth-child(6) { animation-delay: .4s; scale: .78; translate: -14px -10px }
 .curl { position: absolute; right: -1px; bottom: -1px; width: 104px; height: 104px; stroke: none }
-#home h1 { font-size: clamp(42px, 13vw, 52px) }
+#home h1 { font-size: clamp(46px, 15vw, 64px) }
 #home p { margin-bottom: 6px }
 @keyframes drop { from { opacity: 0; transform: translateY(-46px) rotate(-16deg) scale(1.25) } }
 
@@ -92,19 +101,45 @@ select { min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; back
 
 /* Shelf */
 #shelf { max-width: 720px }
-#shelfList { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: 14px }
-#shelfList li { display: flex; align-items: center; padding: 10px; background: #fff; border-radius: 26px; box-shadow: var(--shadow) }
-.open { flex: 1; min-width: 0; display: grid; grid-template-columns: 76px 1fr; column-gap: 14px; text-align: left }
-.open img { grid-row: span 2; width: 76px; height: 76px; object-fit: contain }
-.open strong { align-self: end; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#shelfList { flex: 1; list-style: none; margin: 0; padding: 84px 0 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start; gap: 100px 16px }
+/* Each pack is a cat with its stickers peeking out from behind. */
+#shelfList .cat { --ear: 46px; isolation: isolate; background: none; border-radius: 34px 34px 40px 40px; box-shadow: var(--shadow); animation: arrive .7s var(--boing) backwards }
+#shelfList .cat:nth-child(2) { animation-delay: .07s } #shelfList .cat:nth-child(3) { animation-delay: .14s } #shelfList .cat:nth-child(n+4) { animation-delay: .21s }
+#shelfList .fur1 { --fur: #ffb45e } #shelfList .fur2 { --fur: #d3c1f5 } #shelfList .fur3 { --fur: #ffe28a }
+.open { width: 100%; height: 100%; background: var(--fur); padding: 20px 12px 14px; border-radius: inherit; display: flex; flex-direction: column; align-items: center }
+.open:active { scale: none } /* a scale would lift the stickers in front of the cat */
+.cat:has(.open:active) { scale: 1.04 .94 }
+.open img { position: absolute; z-index: -2; left: calc(50% - 38px); bottom: calc(100% - 6px); width: 76px; height: 76px; object-fit: contain; border-radius: 12px; animation: peek 3.4s var(--wait) ease-in-out infinite }
+.open img:nth-of-type(2) { left: 2%; rotate: -14deg; bottom: calc(100% - 16px); animation-duration: 4.1s }
+.open img:nth-of-type(3) { left: auto; right: 2%; rotate: 14deg; bottom: calc(100% - 16px); animation-duration: 3.8s }
+.open strong { max-width: 100%; font: 400 21px/1.15 Lilita, 'Arial Rounded MT Bold', sans-serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-align: center }
+.face { order: -1; width: 72px; height: 26px; margin-bottom: 6px }
+.eyes { stroke-width: 6; transform-origin: 50% 9.5px; animation: blink 4.6s var(--wait) infinite }
+@keyframes blink { 0%, 94%, 100% { transform: none } 97% { transform: scaleY(.1) } }
+@keyframes peek { 50% { translate: 0 9px } }
+@keyframes arrive { from { opacity: 0; transform: translateY(50px) scale(.7) } }
 
 /* Pack */
 #pack { max-width: 720px }
-#savePhotos { position: relative; isolation: isolate; min-height: 66px; background: none }
+/* The save button. In the app, #split lies on top and pulls apart into the two underneath. */
+#save { position: relative; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+.blob { position: relative; isolation: isolate; min-height: 66px; color: #fff }
+#split { position: absolute; inset: 0; z-index: 1 }
+.app #save > :not(#split) { visibility: hidden; transition: scale .5s var(--boing) }
+.app #savePhotos { scale: 1.3 1; transform-origin: left } .app #imessage { scale: 1.3 1; transform-origin: right }
+.app #save.apart > :not(#split) { visibility: visible; scale: 1 }
+.app #save.apart > :active { scale: .94; transition: scale .1s var(--out) }
+#save.apart #split { visibility: hidden }
+#save.apart > :not(#split) > :not(.wavy) { animation: pop-in .4s .08s var(--boing) backwards }
+/* The last bit holding the halves together, thinning out until it snaps. */
+.app #save::before { content: ''; position: absolute; inset: 3px calc(50% - 44px); background: var(--ink); visibility: hidden }
+.app #save.apart::before { animation: snap .22s ease-in }
+@keyframes snap { from { visibility: visible; scale: 1 } to { visibility: visible; scale: .7 0 } }
+@keyframes pop-in { from { opacity: 0; scale: .4 } }
 .wavy { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; fill: var(--ink); stroke: none }
 .title { flex: 1; width: 100%; padding: 4px 0; border: 0; border-bottom: 2.5px dashed transparent; border-radius: 0; background: transparent; font-size: 38px; text-overflow: ellipsis }
 .title:hover, .title:focus { border-bottom-color: var(--ink); outline: none }
-.board { flex: 1; background: #fff; border-radius: 26px; box-shadow: var(--shadow); padding: 22px 16px 16px; margin-bottom: 6px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px }
+.board { --ear: 56px; isolation: isolate; flex: 1; border-radius: 26px; box-shadow: var(--shadow); padding: 22px 16px 16px; margin: 22px 0 6px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px }
 #grid { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(92px, 30%), 1fr)); gap: 18px 14px }
 #grid li { display: grid; position: relative }
 #grid li.held { z-index: 2 }

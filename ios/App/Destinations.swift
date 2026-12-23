@@ -16,7 +16,7 @@ enum WhatsApp {
 enum PhotoSaver {
     static func save(_ files: [Data]) async throws {
         let answer = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard answer == .authorized || answer == .limited else { throw Problem("Allow adding photos in Settings, under Sticker maker.") }
+        guard answer == .authorized || answer == .limited else { throw Problem("Allow adding photos in Settings, under Meowstamp.") }
         // Saving the original bytes keeps GIFs moving.
         try await PHPhotoLibrary.shared().performChanges {
             for file in files { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: file, options: nil) }

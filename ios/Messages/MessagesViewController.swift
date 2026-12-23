@@ -10,7 +10,7 @@ final class MessagesViewController: MSMessagesAppViewController, MSStickerBrowse
     override func viewDidLoad() {
         super.viewDidLoad()
         browser.dataSource = self
-        empty.text = "Open Sticker maker, make a pack, then tap Put in iMessage."
+        empty.text = "Open Meowstamp, make a pack, then tap Save and choose iMessage."
         empty.font = .preferredFont(forTextStyle: .body)
         empty.adjustsFontForContentSizeCategory = true
         empty.numberOfLines = 0

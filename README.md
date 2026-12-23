@@ -1,4 +1,4 @@
-# Sticker maker
+# Meowstamp
 
 Turns photos, GIFs and videos into WhatsApp and iMessage stickers, right on your phone. Nothing is uploaded, unless you press **Send to phone** on a computer.
 
@@ -28,6 +28,6 @@ On a computer, **Send to phone** shows a QR code. The packs are scrambled in the
 
 ## The iPhone app
 
-`ios/` holds a small app that shows these same screens and adds WhatsApp, Photos and iMessage buttons, sounds for WhatsApp stickers, and a shelf of saved packs (**My packs**). On GitHub, `.github/workflows/iphone-app.yml` builds `StickerMaker.ipa` on a Mac. Install that file with AltStore or Sideloadly. With a free Apple ID it has to be renewed every 7 days.
+`ios/` holds a small app that shows these same screens and adds WhatsApp, Photos and iMessage buttons, sounds for WhatsApp stickers, and a shelf of saved packs (**My packs**). On GitHub, `.github/workflows/iphone-app.yml` builds `Meowstamp.ipa` on a Mac. Install that file with AltStore or Sideloadly. With a free Apple ID it has to be renewed every 7 days.
 
 The design is in `docs/`. Other people's code is in `vendor/`, with its licences.

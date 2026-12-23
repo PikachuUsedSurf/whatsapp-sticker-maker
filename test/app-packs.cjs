@@ -83,18 +83,18 @@ function checkSound(b64, seconds, pitch) {
   // The quick delete button takes one sticker, and Undo puts it back where it was, also after a reload.
   await p.click('.open >> text=Noisy'); await count('4 still'); await p.waitForTimeout(1200); await shot('quick-delete')
   const looks = () => p.evaluate(() => Promise.all([...document.querySelectorAll('.sticker img')].map(async i => (await (await fetch(i.src)).blob()).size))), four = await looks()
-  await p.click('.delete >> nth=1', { force: true }); await count('3 still'); await shot('undo'); assert.deepEqual(await looks(), four.filter((_, i) => i !== 1))
+  await p.click('#grid .delete >> nth=1', { force: true }); await count('3 still'); await shot('undo'); assert.deepEqual(await looks(), four.filter((_, i) => i !== 1))
   await p.click('text=Undo'); await count('4 still'); assert.deepEqual(await looks(), four); await p.reload(); await count('4 still'); assert.deepEqual(await looks(), four)
-  await p.waitForTimeout(1500); await p.click('.delete >> nth=1', { force: true }); await count('3 still'); await p.reload(); await count('3 still'); await p.waitForTimeout(1500)
+  await p.waitForTimeout(1500); await p.click('#grid .delete >> nth=1', { force: true }); await count('3 still'); await p.reload(); await count('3 still'); await p.waitForTimeout(1500)
   // Undo also works after the last sticker of a pack is gone, and from the shelf.
-  await p.click('#clear'); await p.click('.open >> text=Old pack'); await count('1 still'); await p.waitForTimeout(1200); await p.click('.delete', { force: true }); await p.waitForSelector('#home:not([hidden])')
+  await p.click('#clear'); await p.click('.open >> text=Old pack'); await count('1 still'); await p.waitForTimeout(1200); await p.click('#grid .delete', { force: true }); await p.waitForSelector('#home:not([hidden])')
   await p.click('#toShelf'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 2); await p.click('text=Undo'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 3)
   // Deleting takes only that pack, and only after asking.
   await p.click('[aria-label="Delete Noisy"]'); await p.waitForSelector('text=Delete Noisy?'); await p.click('text=Keep pack'); assert.equal(await p.locator('.open').count(), 3)
   await p.click('[aria-label="Delete Noisy"]'); await p.click('#sure [value=yes]'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 2)
   await p.click('[aria-label="Delete Old pack"]'); await p.click('#sure [value=yes]'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 1)
   await p.reload(); await p.waitForSelector('#shelf:not([hidden])'); assert.deepEqual(await p.locator('.open').allTextContents(), ['My stickers 34 stickers'])
-  await p.waitForTimeout(1500); await p.click('#shelfList .icon'); await p.click('#sure [value=yes]'); await p.waitForSelector('#home:not([hidden])'); assert.ok(await p.isHidden('#toShelf'))
+  await p.waitForTimeout(1500); await p.click('#shelfList .delete'); await p.click('#sure [value=yes]'); await p.waitForSelector('#home:not([hidden])'); assert.ok(await p.isHidden('#toShelf'))
   assert.deepEqual(errors, [])
   console.log('All good'); await browser.close()
 })().catch(e => { console.error(e); process.exitCode = 1 }).finally(() => { server.kill(); fs.rmSync(dir, { recursive: true }); setTimeout(() => process.exit(), 200) })

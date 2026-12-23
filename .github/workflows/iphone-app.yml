@@ -32,9 +32,9 @@ jobs:
           codesign --force --sign - --entitlements Shared/Group.entitlements "$app"
           test -f "$app/public/index.html"
           codesign -d --entitlements - "$app" 2>/dev/null | grep -q group.app.peelsheet.stickers
-          zip -qry StickerMaker.ipa Payload
+          zip -qry Meowstamp.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: StickerMaker
-          path: ios/StickerMaker.ipa
+          name: Meowstamp
+          path: ios/Meowstamp.ipa
           if-no-files-found: error

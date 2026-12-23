@@ -1,12 +1,12 @@
-// Draws the app's icons from the frog: node ios/make-icons.cjs (needs Playwright). Only needed if the picture changes.
+// Draws the app's icons from the cat: node ios/make-icons.cjs (needs Playwright). Only needed if the picture changes.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path')
-const frog = fs.readFileSync(path.join(__dirname, '../art/frog.svg'), 'utf8'), info = { author: 'xcode', version: 1 }
+const cat = fs.readFileSync(path.join(__dirname, '../art/cat.svg'), 'utf8'), info = { author: 'xcode', version: 1 }
 const save = (dir, data) => fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify(data, null, 2))
 ;(async () => {
   const browser = await chromium.launch(), page = await browser.newPage()
   const draw = async (dir, w, h, name) => {
     await page.setViewportSize({ width: w, height: h })
-    await page.setContent(`<style>body{margin:0;height:100vh;background:#ff9ac6;display:grid;place-items:center}svg{height:${h * .78}px;width:auto;rotate:-6deg}</style>${frog}`)
+    await page.setContent(`<style>body{margin:0;height:100vh;background:#ff9ac6;display:grid;place-items:center}svg{height:${h * .78}px;width:auto;rotate:-6deg}</style>${cat}`)
     await page.screenshot({ path: path.join(dir, name) })
   }
   for (const [target, set] of [['App', 'AppIcon.appiconset'], ['Messages', 'iMessage App Icon.stickersiconset']]) {
