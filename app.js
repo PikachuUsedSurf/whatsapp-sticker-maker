@@ -17,11 +17,17 @@ let editing = false // true when a sticker was opened from the pack
 
 // ---------- small helpers ----------
 let toastTimer
-function toast(text) {
+function toast(text, undo) {
   // An open window covers the rest of the page, so the message goes inside it.
   ;(document.querySelector('dialog[open]') ?? document.body).append($('toast'))
   $('toast').hidden = false
   $('toast').textContent = text
+  if (undo) {
+    const b = document.createElement('button')
+    b.className = 'link'; b.textContent = 'Undo'
+    b.onclick = () => { $('toast').hidden = true; undo() }
+    $('toast').append(b)
+  }
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { $('toast').hidden = true }, 5000)
 }
@@ -343,6 +349,19 @@ function showPack() {
   show('pack')
   drawPack()
 }
+function quickDelete(gone) {
+  items = items.filter(i => i !== gone)
+  const removed = store.remove(gone.id).catch(() => {})
+  showPack()
+  toast('Sticker deleted.', async () => {
+    await removed
+    await remember(gone)
+    if (packOf(gone) === pack) items = [...items, gone].sort((a, b) => a.id - b.id)
+    if (!$('shelf').hidden) showShelf()
+    else if ($('crop').hidden) showPack()
+    convert()
+  })
+}
 function drawPack() {
   if ($('pack').hidden) return
   let fresh = 0
@@ -362,19 +381,24 @@ function drawPack() {
       b.ariaLabel = it.fail ? `${name}: ${it.fail}. Edit it` : `${name}, getting ready`
       if (it.fail) b.textContent = it.fail
     }
+    const x = document.createElement('button')
+    x.className = 'delete'; x.ariaLabel = `Delete ${name.toLowerCase()}`
+    x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+    x.onclick = () => quickDelete(it)
     const key = `${it.id}/${it.rev}/${!!it.out}`
     if (it.out && !seen.has(key)) {
       seen.add(key)
       // Slaps onto the sheet: arrives big, lands flat.
-      if (!calm.matches) b.animate([{ opacity: 0, transform: 'scale(1.9) rotate(-18deg) translateY(-30px)' }, { transform: 'scale(.95)', offset: .75 }, { opacity: 1, transform: 'none' }], { duration: 460, easing: OUT, delay: Math.min(fresh++, 8) * 70, fill: 'backwards' })
+      if (!calm.matches) b.animate([{ opacity: 0, transform: 'scale(1.9) rotate(-18deg) translateY(-30px)' }, { transform: 'scale(.95)', offset: .75 }, { opacity: 1, transform: 'none' }], { duration: 460, easing: OUT, delay: Math.min(fresh, 8) * 70, fill: 'backwards' })
+      if (!calm.matches) x.animate([{ scale: 0 }, { scale: 1.25, offset: .7 }, { scale: 1 }], { duration: 300, easing: OUT, delay: 380 + Math.min(fresh++, 8) * 70, fill: 'backwards' })
     }
-    return b
+    return [b, x]
   })
   const more = document.createElement('button')
   more.className = 'more'; more.dataset.add = ''; more.ariaLabel = 'Add more'
   more.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
   const focused = [...$('grid').children].findIndex(li => li.contains(document.activeElement))
-  $('grid').replaceChildren(...[...tiles, more].map(b => { const li = document.createElement('li'); li.append(b); return li }))
+  $('grid').replaceChildren(...[...tiles, [more]].map(parts => { const li = document.createElement('li'); li.append(...parts); return li }))
   if (focused >= 0) $('grid').children[focused]?.firstChild.focus()
   settle()
 

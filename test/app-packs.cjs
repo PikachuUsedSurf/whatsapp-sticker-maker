@@ -80,6 +80,15 @@ function checkSound(b64, seconds, pitch) {
   await p.waitForTimeout(800); await p.locator('.sticker').first().click({ force: true }); await p.waitForSelector('text=Sound from 5s to 8s'); await p.click('#hear'); await p.waitForSelector('#hear >> text=Stop')
   await p.click('#soundOff'); await p.click('#next'); await p.waitForFunction(() => document.querySelectorAll('.sticker img').length === 4 && document.querySelectorAll('.loud').length === 1)
   await p.click('#clear'); await p.click('.open >> text=Old pack'); await count('1 still'); await p.click('#clear')
+  // The quick delete button takes one sticker, and Undo puts it back where it was, also after a reload.
+  await p.click('.open >> text=Noisy'); await count('4 still'); await p.waitForTimeout(1200); await shot('quick-delete')
+  const looks = () => p.evaluate(() => Promise.all([...document.querySelectorAll('.sticker img')].map(async i => (await (await fetch(i.src)).blob()).size))), four = await looks()
+  await p.click('.delete >> nth=1', { force: true }); await count('3 still'); await shot('undo'); assert.deepEqual(await looks(), four.filter((_, i) => i !== 1))
+  await p.click('text=Undo'); await count('4 still'); assert.deepEqual(await looks(), four); await p.reload(); await count('4 still'); assert.deepEqual(await looks(), four)
+  await p.waitForTimeout(1500); await p.click('.delete >> nth=1', { force: true }); await count('3 still'); await p.reload(); await count('3 still'); await p.waitForTimeout(1500)
+  // Undo also works after the last sticker of a pack is gone, and from the shelf.
+  await p.click('#clear'); await p.click('.open >> text=Old pack'); await count('1 still'); await p.waitForTimeout(1200); await p.click('.delete', { force: true }); await p.waitForSelector('#home:not([hidden])')
+  await p.click('#toShelf'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 2); await p.click('text=Undo'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 3)
   // Deleting takes only that pack, and only after asking.
   await p.click('[aria-label="Delete Noisy"]'); await p.waitForSelector('text=Delete Noisy?'); await p.click('text=Keep pack'); assert.equal(await p.locator('.open').count(), 3)
   await p.click('[aria-label="Delete Noisy"]'); await p.click('#sure [value=yes]'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 2)

@@ -106,18 +106,21 @@ select { min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; back
 .title:hover, .title:focus { border-bottom-color: var(--ink); outline: none }
 .board { flex: 1; background: #fff; border-radius: 26px; box-shadow: var(--shadow); padding: 22px 16px 16px; margin-bottom: 6px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px }
 #grid { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(92px, 30%), 1fr)); gap: 18px 14px }
-#grid li { display: grid }
+#grid li { display: grid; position: relative }
 #grid li.held { z-index: 2 }
 /* Sideways drags grab a sticker and up-down ones scroll, unless the whole pack fits on screen. */
 #grid .sticker { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 #grid.fits .sticker { touch-action: none }
 #grid .held .sticker { cursor: grabbing }
-#grid button { position: relative; aspect-ratio: 1; width: 100%; display: grid; place-items: center; border-radius: 12px }
+#grid button:not(.delete) { position: relative; aspect-ratio: 1; width: 100%; display: grid; place-items: center; border-radius: 12px }
 .sticker { rotate: var(--tilt); background: #fff; padding: 5px !important; box-shadow: 0 2px 7px rgb(74 13 43 / .38); transition: scale .25s var(--out), translate .25s var(--out) }
 .sticker img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 7px; display: block; pointer-events: none }
 @media (hover: hover) { .sticker:hover { scale: 1.07; translate: 0 -5px } }
 .sticker svg { position: absolute; right: -5px; bottom: -5px; width: 28px; height: 28px; padding: 7px; border-radius: 50%; background: var(--ink); color: #fff; fill: #fff }
 .sticker .loud { right: auto; left: -5px; fill: none; stroke: #fff; padding: 5px }
+.delete { position: absolute; top: -9px; right: -9px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--red); color: #fff; box-shadow: 0 2px 5px rgb(74 13 43 / .35) }
+.delete::before { content: ''; position: absolute; inset: -6px } /* easier to hit with a thumb */
+.delete svg { width: 16px; height: 16px; stroke-width: 3.5 }
 .sticker.wait::before { content: ''; width: 34px; height: 34px; border: 4px solid #ffc3dd; border-top-color: var(--red); border-radius: 50%; animation: spin .8s linear infinite }
 .sticker.bad { background: #ffe1e1; color: #a01616; font-size: 13px; line-height: 1.2; font-weight: 800 }
 @keyframes spin { to { rotate: 1turn } }
@@ -147,6 +150,7 @@ dialog ol { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 6px }
 .packrow { display: flex; flex-direction: column; gap: 8px; margin-top: 18px }
 
 #busy, #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 14px 20px; border-radius: 20px; background: var(--ink); color: #fff; box-shadow: var(--shadow); z-index: 5; animation: up .35s var(--out) }
+#toast .link { margin: -12px 0 -12px 14px; color: inherit; font-weight: 800 }
 #toast { bottom: auto; top: max(16px, env(safe-area-inset-top)) }
 
 @media (max-height: 700px) { .screen { gap: 8px } .big { min-height: 52px } .card { width: min(100%, max(210px, 100dvh - 385px)) } }
