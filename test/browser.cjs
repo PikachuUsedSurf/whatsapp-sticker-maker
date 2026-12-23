@@ -17,7 +17,7 @@ const root = path.join(__dirname, '..'), server = spawn('python3', ['-m', 'http.
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text()))
   page.on('request', r => [site, 'blob:', 'data:'].some(s => r.url().startsWith(s)) || outside.push(r.url()))
   // A stand-in for the iPhone share sheet that records what it was given.
-  await page.addInitScript(() => { window.shared = []; navigator.canShare = () => true; navigator.share = async ({ files }) => { shared.push(await Promise.all(files.map(async x => ({ name: x.name, type: x.type, data: [...new Uint8Array(await x.arrayBuffer())] })))) } })
+  await page.addInitScript(() => { window.shared = []; navigator.canShare = () => true; navigator.share = async ({ files }) => { shared.push(await Promise.all(files.map(async x => ({ name: x.name, type: x.type, data: x.name.endsWith('.wastickers') ? [...new Uint8Array(await x.arrayBuffer())] : null })))) } })
   const shot = n => shots && page.waitForTimeout(700).then(() => page.screenshot({ path: `${shots}/${n}.png` }))
   const settled = () => page.waitForFunction(() => /still|moving/.test(document.querySelector('#count').textContent), null, { timeout: 60000 })
   await page.goto(site); await shot('1-home')
@@ -72,7 +72,7 @@ const root = path.join(__dirname, '..'), server = spawn('python3', ['-m', 'http.
       const info = sh('python3', ['-c', 'import sys;from PIL import Image;i=Image.open(sys.argv[1]);t=0\nfor k in range(i.n_frames):\n  i.seek(k);i.load();t+=i.info.get("duration",0)\nprint(*i.size,i.n_frames,t)', f(n)]).toString().trim()
       console.log(kind, n, Math.round(d.length / 1024) + ' KB, size/frames/ms:', info)
       const [w, h, frames, ms] = info.split(' ').map(Number)
-      assert.ok(w === 512 && h === 512 && d.length <= (kind === 'still' ? 100 : 500) * 1024 && (frames > 1) === (kind === 'moving') && ms <= 10050)
+      assert.ok(w === 512 && h === 512 && d.length <= (kind === 'still' ? 100 : 500) * 1024 && (frames > 1) === (kind === 'moving') && ms <= 10050 && (frames === 1 || frames / ms > .0049))
     }
   }
   await page.click('#packs form button')

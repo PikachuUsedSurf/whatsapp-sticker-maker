@@ -138,10 +138,12 @@ export async function readFrames(item) {
 
   const v = await openVideo(item.file)
   try {
-    const n = Math.max(2, Math.min(MAX_FRAMES, Math.round(item.len * 10))), step = item.len / n
+    // iPhones film 30 or 60 pictures a second. These speeds divide into that evenly, so the movement doesn't stutter.
+    const speed = [15, 10, 7.5].find(s => item.len * s <= MAX_FRAMES)
+    const n = Math.max(2, Math.round(item.len * speed)), step = item.len / n
     const frames = []
     for (let i = 0; i < n; i++) {
-      await seek(v, item.start + i * step)
+      await seek(v, item.start + i * step + .008) // just inside a picture, because landing on its edge can give the one before
       frames.push({ data: paint(v), ms: Math.round(step * 1000) })
     }
     return { canvas, frames }

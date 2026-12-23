@@ -304,7 +304,8 @@ const ask = msg => new Promise((ok, no) => {
   worker.onmessage = e => e.data.error ? no(new Error(e.data.error)) : ok(e.data)
   worker.postMessage(msg, msg.frames.map(f => f.data))
 })
-const waiting = () => items.filter(i => !i.out && !i.fail)
+// Videos made by older versions were choppy, so they are made once more. Until then the old one stays in place.
+const waiting = () => items.filter(i => !i.fail && (!i.out || i.type === 'video' && !i.out.smooth))
 async function convert() {
   if (working) return
   working = true
@@ -319,6 +320,7 @@ async function convert() {
       const kind = frames.length > 1 ? 'moving' : 'still'
       const made = await ask({ kind, frames })
       const files = {
+        smooth: true,
         webp: new Blob([made.webp], { type: 'image/webp' }),
         photo: photo || (made.gif ? new Blob([made.gif], { type: 'image/gif' }) : await new Promise(r => canvas.toBlob(r, 'image/png')))
       }

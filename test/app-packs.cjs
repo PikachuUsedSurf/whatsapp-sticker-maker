@@ -68,6 +68,9 @@ function checkSound(b64, seconds, pitch) {
   await p.click('#whatsapp'); await p.click('text=Add moving pack to WhatsApp'); await p.waitForFunction(() => sent.length === 2)
   checkSound(await p.evaluate(() => sent[1].pack.stickers.find(s => s.sound_data).sound_data), 3, 880); await p.click('#packs form button')
 
+  // A choppy video from an older version is made again by itself, and nothing else is.
+  const inStore = change => p.evaluate(change => new Promise(ok => { const r = indexedDB.open('sticker-maker'); r.onsuccess = () => { const s = r.result.transaction('stickers', 'readwrite').objectStore('stickers'); s.getAll().onsuccess = e => { const v = e.target.result.filter(i => i.type === 'video'); if (change) for (const i of v.slice(1)) { delete i.out.smooth; i.out.webp = new Blob(['old']); s.put(i) } s.count().onsuccess = () => { r.result.close(); ok(v.map(i => [!!i.out.smooth, i.out.webp.size > 99])) } } } }), change)
+  await inStore(true); await p.reload(); await count('4 moving'); assert.deepEqual(await inStore(), Array(4).fill([true, true])); await p.waitForTimeout(1500)
   // A silent sound is reported on the sticker, not quietly left out.
   await p.waitForTimeout(800); await p.locator('.sticker').last().click({ force: true }); await p.setInputFiles('#soundFile', f('silent.wav')); await p.waitForSelector('#soundText >> text=0s to'); await p.click('#next')
   await p.waitForSelector('.sticker.bad >> text=silent'); await p.waitForTimeout(800); await p.locator('.sticker.bad').click({ force: true }); await p.click('#soundOff'); await p.click('#next'); await p.waitForFunction(() => document.querySelectorAll('.sticker img').length === 4)
@@ -85,7 +88,7 @@ function checkSound(b64, seconds, pitch) {
   const looks = () => p.evaluate(() => Promise.all([...document.querySelectorAll('.sticker img')].map(async i => (await (await fetch(i.src)).blob()).size))), four = await looks()
   await p.click('#grid .delete >> nth=1', { force: true }); await count('3 still'); await shot('undo'); assert.deepEqual(await looks(), four.filter((_, i) => i !== 1))
   await p.click('text=Undo'); await count('4 still'); assert.deepEqual(await looks(), four); await p.reload(); await count('4 still'); assert.deepEqual(await looks(), four)
-  await p.waitForTimeout(1500); await p.click('#grid .delete >> nth=1', { force: true }); await count('3 still'); await p.reload(); await count('3 still'); await p.waitForTimeout(1500)
+  await p.locator('#grid .delete').nth(1).dispatchEvent('click'); await count('3 still'); await p.reload(); await count('3 still'); await p.waitForTimeout(1500)
   // Undo also works after the last sticker of a pack is gone, and from the shelf.
   await p.click('#clear'); await p.click('.open >> text=Old pack'); await count('1 still'); await p.waitForTimeout(1200); await p.click('#grid .delete', { force: true }); await p.waitForSelector('#home:not([hidden])')
   await p.click('#toShelf'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 2); await p.click('text=Undo'); await p.waitForFunction(() => document.querySelectorAll('.open').length === 3)
