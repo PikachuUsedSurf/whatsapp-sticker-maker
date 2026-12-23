@@ -16,7 +16,7 @@ Then open http://localhost:8000. Opening `index.html` directly won't work, becau
 npm test
 ```
 
-The full runs in a real browser need Playwright and ffmpeg: `node test/browser.cjs`, `node test/computer-and-app.cjs` and, after `npm install`, `node test/send-to-phone.cjs`.
+The full runs in a real browser need Playwright and ffmpeg: `node test/browser.cjs`, `node test/computer-and-app.cjs`, `node test/app-packs.cjs` and, after `npm install`, `node test/send-to-phone.cjs`.
 
 ## Put it online
 
@@ -28,6 +28,6 @@ On a computer, **Send to phone** shows a QR code. The packs are scrambled in the
 
 ## The iPhone app
 
-`ios/` holds a small app that shows these same screens and adds WhatsApp, Photos and iMessage buttons. On GitHub, `.github/workflows/iphone-app.yml` builds `StickerMaker.ipa` on a Mac. Install that file with AltStore or Sideloadly. With a free Apple ID it has to be renewed every 7 days.
+`ios/` holds a small app that shows these same screens and adds WhatsApp, Photos and iMessage buttons, sounds for WhatsApp stickers, and a shelf of saved packs (**My packs**). On GitHub, `.github/workflows/iphone-app.yml` builds `StickerMaker.ipa` on a Mac. Install that file with AltStore or Sideloadly. With a free Apple ID it has to be renewed every 7 days.
 
 The design is in `docs/`. Other people's code is in `vendor/`, with its licences.

@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1,2"
     GENERATE_INFOPLIST_FILE: NO
 targets:
@@ -34,7 +34,7 @@ targets:
         LSApplicationQueriesSchemes: [whatsapp]
         NSPhotoLibraryAddUsageDescription: Saves the stickers you made to Photos.
         NSCameraUsageDescription: Takes a picture to turn into a sticker.
-        NSMicrophoneUsageDescription: The camera asks for this when you record a video. Stickers have no sound.
+        NSMicrophoneUsageDescription: Records the sound when you film a video for a sticker.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     entitlements:

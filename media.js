@@ -8,7 +8,7 @@ const MAX_SIDE = 4096
 
 export const makeCanvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h })
 
-const once = (el, good, ms = 15000) => new Promise((ok, no) => {
+export const once = (el, good, ms = 15000) => new Promise((ok, no) => {
   const stop = new AbortController(), end = (f, v) => { stop.abort(); clearTimeout(t); f(v) }
   const t = setTimeout(() => end(no, new Error('Took too long to open')), ms)
   el.addEventListener(good, () => end(ok), { signal: stop.signal })

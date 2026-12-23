@@ -3,12 +3,14 @@ import { squiggle, wavyPill, step as moveAll } from './motion.js'
 import { inspect, readFrames, filmstrip, makeCanvas } from './media.js'
 import { zipSync, strToU8, qrcode } from './vendor/libs.js'
 import { send, receive, readLink } from './share.js'
+import { openSound, makeSound } from './sound.js'
 import * as store from './store.js'
 
 const $ = id => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const OUT = 'cubic-bezier(.16, 1, .3, 1)'
-let items = []     // every sticker in the pack
+let items = []     // every sticker in the open pack
+let pack = 0       // which pack is open. The website only has pack 0; the app can keep many
 let queue = []     // stickers waiting to be cropped, and which one is showing
 let at = 0
 let editing = false // true when a sticker was opened from the pack
@@ -40,7 +42,7 @@ async function add(files) {
   for (const [i, file] of files.entries()) {
     $('busy').textContent = files.length > 1 ? `Opening ${i + 1} of ${files.length}` : 'Opening your picture'
     try {
-      const item = { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), file, rev: 0, crop: { x: 0, y: 0, z: 1, r: 0 }, ...await inspect(file) }
+      const item = { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), pack, file, rev: 0, crop: { x: 0, y: 0, z: 1, r: 0 }, ...await inspect(file) }
       // Ids set the order, so they must always go up.
       item.id = Math.max(item.id, (items.at(-1)?.id ?? 0) + 1)
       items.push(item); added.push(item)
@@ -65,7 +67,7 @@ let item, preview, draft
 let turned = 0 // the angle before it catches on straight
 function showCrop() {
   item = queue[at]
-  draft = { crop: { ...item.crop, r: item.crop.r || 0 }, start: item.start, len: item.len }
+  draft = { crop: { ...item.crop, r: item.crop.r || 0 }, start: item.start, len: item.len, sound: item.sound }
   turned = draft.crop.r
   $('cropTitle').textContent = queue.length > 1 ? `Crop ${at + 1} of ${queue.length}` : 'Crop'
   $('skipAll').textContent = editing ? '' : 'Skip all'
@@ -77,10 +79,13 @@ function showCrop() {
   setPreview()
   $('clip').hidden = item.kind === 'still'
   if (item.kind === 'moving') setClip()
+  $('sound').hidden = !native
+  setSound(draft.sound)
   place()
   $('cropTitle').focus({ preventScroll: true })
 }
 function dropPreview() {
+  hush(); heard = null
   if (!preview) return
   URL.revokeObjectURL(preview.src)
   if (preview.pause) { preview.pause(); preview.removeAttribute('src'); preview.load() }
@@ -157,11 +162,14 @@ frame.onkeydown = e => {
 }
 
 const seconds = n => `${+n.toFixed(1)}s`
+function fillLengths(select, longest, chosen, extra = chosen) {
+  const choices = [...new Set([1, 2, 3, 5, 8].filter(n => n < longest - .05).concat(longest, extra))].sort((a, b) => a - b)
+  select.replaceChildren(...choices.map(n => new Option(`${+n.toFixed(1)} seconds long`, n)))
+  select.value = chosen
+}
 function setClip() {
   const longest = Math.min(MAX_SECONDS, item.dur)
-  const choices = [...new Set([1, 2, 3, 5, 8].filter(n => n < longest - .05).concat(longest, item.len))].sort((a, b) => a - b)
-  $('len').replaceChildren(...choices.map(n => new Option(`${+n.toFixed(1)} seconds long`, n)))
-  $('len').value = draft.len
+  fillLengths($('len'), longest, draft.len, item.len)
   placeClip()
   const strip = $('strip'), mine = item
   strip.getContext('2d').clearRect(0, 0, strip.width, strip.height)
@@ -179,11 +187,70 @@ function placeClip() {
 $('start').oninput = e => { draft.start = +e.target.value; placeClip() }
 $('len').onchange = e => { draft.len = +e.target.value; placeClip() }
 
+// ---------- sounds, which only the app can give to WhatsApp ----------
+// A sticker's sound is { id, own } for the video's own sound, or { id, file, dur, start, len } for a picked one.
+let heard = null, speaker, playingSound = null // the opened sound, and what is playing now
+function setSound(sound) {
+  hush()
+  draft.sound = sound
+  const part = !!sound && !sound.own && sound.dur > 1
+  $('soundText').textContent = !sound ? 'Sound for WhatsApp' : sound.own ? "The video's sound" : 'Your sound'
+  $('soundOwn').hidden = !!sound || item.type !== 'video'
+  $('soundPick').hidden = !!sound
+  $('hear').hidden = $('soundOff').hidden = !sound
+  $('soundPart').hidden = !part
+  if (!part) return
+  fillLengths($('soundLen'), Math.min(MAX_SECONDS, sound.dur), sound.len)
+  placeSound()
+}
+function placeSound() {
+  const { dur, len } = draft.sound, start = Math.min(draft.sound.start, dur - len)
+  draft.sound = { ...draft.sound, start }
+  $('soundStart').max = dur - len; $('soundStart').value = start
+  $('soundText').textContent = `Sound from ${seconds(start)} to ${seconds(start + len)}`
+}
+async function chooseSound(file, own) {
+  const mine = item
+  $('soundOwn').disabled = $('soundPick').disabled = true
+  try {
+    const opened = await openSound(file)
+    if (item !== mine || $('crop').hidden) return
+    heard = opened
+    setSound({ id: Date.now(), ...own ? { own } : { file, dur: heard.duration, start: 0, len: Math.min(MAX_SECONDS, heard.duration) } })
+  } catch (e) { toast(/10 minutes/.test(e.message) ? e.message : own ? 'No sound was found in this video.' : "Couldn't open a sound in that file.") }
+  finally { $('soundOwn').disabled = $('soundPick').disabled = false }
+}
+function hush() {
+  playingSound?.stop(); playingSound = null
+  $('hear').textContent = 'Play'
+}
+$('soundOwn').onclick = () => chooseSound(item.file, true)
+$('soundPick').onclick = () => $('soundFile').click()
+$('soundFile').onchange = e => { if (e.target.files[0]) chooseSound(e.target.files[0]); e.target.value = '' }
+$('soundOff').onclick = () => { heard = null; setSound() }
+$('soundStart').oninput = e => { hush(); draft.sound = { ...draft.sound, start: +e.target.value }; placeSound() }
+$('soundLen').onchange = e => { hush(); draft.sound = { ...draft.sound, len: +e.target.value }; placeSound() }
+$('hear').onclick = async () => {
+  if (playingSound) return hush()
+  speaker ??= new AudioContext()
+  speaker.resume() // iPhones only allow this straight after a tap
+  const mine = item
+  try { heard ??= await openSound(draft.sound.own ? item.file : draft.sound.file) } catch { return toast("Couldn't play this sound.") }
+  if (item !== mine || !draft.sound || playingSound) return
+  const { start, len } = draft.sound.own ? draft : draft.sound, now = new AudioBufferSourceNode(speaker, { buffer: heard })
+  now.connect(speaker.destination)
+  now.onended = () => { if (playingSound === now) hush() }
+  now.start(0, start, len)
+  playingSound = now
+  if (draft.sound.own && preview.readyState) preview.currentTime = start
+  $('hear').textContent = 'Stop'
+}
+
 let leaving = false
 async function step(keep) {
   if (leaving) return
   leaving = true
-  if (keep && JSON.stringify(draft) !== JSON.stringify({ crop: item.crop, start: item.start, len: item.len })) {
+  if (keep && JSON.stringify(draft) !== JSON.stringify({ crop: item.crop, start: item.start, len: item.len, sound: item.sound })) {
     Object.assign(item, draft)
     item.rev++
     delete item.out; delete item.fail
@@ -245,11 +312,13 @@ async function convert() {
       const photo = one.kind === 'still' && await new Promise(r => canvas.toBlob(r, 'image/png'))
       const kind = frames.length > 1 ? 'moving' : 'still'
       const made = await ask({ kind, frames })
-      out = {
+      const files = {
         webp: new Blob([made.webp], { type: 'image/webp' }),
         photo: photo || (made.gif ? new Blob([made.gif], { type: 'image/gif' }) : await new Promise(r => canvas.toBlob(r, 'image/png')))
       }
+      if (one.sound) files.sound = await (one.sound.own ? makeSound(one.file, one.start, one.len) : makeSound(one.sound.file, one.sound.start, one.sound.len))
       if (rev === one.rev) one.kind = kind
+      out = files
     } catch (e) { fail = e.message || 'Could not make this sticker' }
     // Skip the result if it was cropped again or removed meanwhile.
     if (rev === one.rev && items.includes(one)) {
@@ -265,8 +334,12 @@ async function convert() {
 const pictures = new WeakMap() // keeps one address per finished sticker, so redraws don't flicker
 const picture = blob => pictures.get(blob) ?? pictures.set(blob, URL.createObjectURL(blob)).get(blob)
 const seen = new Set()
+function showHome() {
+  show('home')
+  if (native) store.loadAll().then(all => { $('toShelf').hidden = !all.length }).catch(() => {})
+}
 function showPack() {
-  if (!items.length) return show('home')
+  if (!items.length) return showHome()
   show('pack')
   drawPack()
 }
@@ -283,6 +356,7 @@ function drawPack() {
       img.src = picture(it.out.webp); img.alt = `Edit ${name.toLowerCase()}`
       b.append(img)
       if (it.kind === 'moving') b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>')
+      if (it.out.sound) { b.insertAdjacentHTML('beforeend', '<svg class="loud" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9c1.5 2 1.5 4 0 6"/></svg>'); img.alt += ', with sound' }
     } else {
       b.classList.add(it.fail ? 'bad' : 'wait')
       b.ariaLabel = it.fail ? `${name}: ${it.fail}. Edit it` : `${name}, getting ready`
@@ -388,20 +462,74 @@ grid.addEventListener('click', e => { if (dragged) e.stopPropagation() }, true)
 grid.ondragstart = e => e.preventDefault()
 
 $('name').value = 'My stickers'
-try { $('name').value = localStorage.getItem('name') || 'My stickers' } catch {}
+const nameOf = id => { try { return localStorage.getItem(id ? `name-${id}` : 'name') || 'My stickers' } catch { return 'My stickers' } }
+function saveName(id, name) { try { localStorage.setItem(id ? `name-${id}` : 'name', name) } catch {} }
+try { pack = +localStorage.getItem('pack') || 0 } catch {}
+$('name').value = nameOf(pack)
 $('name').onchange = () => {
   $('name').value = $('name').value.trim() || 'My stickers'
-  try { localStorage.setItem('name', $('name').value) } catch {}
+  saveName(pack, $('name').value)
 }
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur() }
-$('clear').onclick = () => { $('sure').returnValue = ''; $('sure').showModal() }
-$('sure').onclose = () => {
-  if ($('sure').returnValue !== 'yes') return
+let whenSure
+function askFirst(act) { whenSure = act; $('sure').returnValue = ''; $('sure').showModal() }
+$('sure').onclose = () => { if ($('sure').returnValue === 'yes') whenSure() }
+$('clear').onclick = () => native ? showShelf() : askFirst(() => {
   items = []
   store.clear().catch(() => toast("This device couldn't clear the saved pack."))
   $('name').value = 'My stickers'
   try { localStorage.removeItem('name') } catch {}
   show('home')
+})
+
+// ---------- the shelf of saved packs, in the app ----------
+// Every sticker is saved as it changes and knows its pack, so a pack exists as long as it has stickers.
+const packOf = it => it.pack ?? 0 // Stickers saved by the first version have no pack.
+function openPack(id, stickers) {
+  pack = id; items = stickers
+  try { localStorage.setItem('pack', id) } catch {}
+  $('name').value = nameOf(id)
+  showPack()
+  convert()
+}
+async function showShelf() {
+  if (!$('busy').hidden) return // still adding pictures to this pack
+  let all
+  try { all = await store.loadAll() } catch { return toast("Your saved packs couldn't be opened. Please try again.") }
+  if (!all.length) { items = []; return showHome() }
+  const shelf = all.reduce((m, it) => m.set(packOf(it), [...m.get(packOf(it)) ?? [], it]), new Map())
+  // The pack with the newest sticker comes first.
+  $('shelfList').replaceChildren(...[...shelf].sort((a, b) => b[1].at(-1).id - a[1].at(-1).id).map(([id, stickers]) => {
+    const li = document.createElement('li'), open = document.createElement('button'), bin = document.createElement('button')
+    const img = new Image(), name = document.createElement('strong'), count = document.createElement('span'), cover = stickers.find(i => i.out)
+    img.alt = ''; img.src = cover ? picture(cover.out.webp) : 'art/frog.svg'
+    name.textContent = nameOf(id)
+    count.textContent = `${stickers.length} sticker${stickers.length > 1 ? 's' : ''}`
+    open.className = 'open'; open.append(img, name, count)
+    open.onclick = () => openPack(id, stickers)
+    bin.className = 'icon'; bin.ariaLabel = `Delete ${nameOf(id)}`
+    bin.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>'
+    bin.onclick = () => {
+      $('sureTitle').textContent = `Delete ${nameOf(id)}?`
+      $('sureText').textContent = 'This deletes the pack from this app. Stickers already in WhatsApp, iMessage or Photos stay there.'
+      askFirst(async () => {
+        if (id === pack) items = []
+        try { await Promise.all(stickers.map(i => store.remove(i.id))) } catch { toast("The pack couldn't be deleted. Please try again.") }
+        try { localStorage.removeItem(id ? `name-${id}` : 'name') } catch {}
+        showShelf()
+      })
+    }
+    li.append(open, bin)
+    return li
+  }))
+  show('shelf')
+  $('shelfTitle').focus({ preventScroll: true })
+}
+$('toShelf').onclick = showShelf
+$('newPack').onclick = () => {
+  const id = Date.now(), n = $('shelfList').children.length + 1
+  saveName(id, `My stickers ${n}`)
+  openPack(id, [])
 }
 
 // ---------- saving and sharing ----------
@@ -410,6 +538,13 @@ const photoFiles = list => list.map((it, i) => new File([it.out.photo], `sticker
 const canShare = files => files.length > 0 && !!navigator.canShare?.({ files })
 // Inside the iPhone app this talks to the app's own code. On the website it is undefined.
 const native = window.webkit?.messageHandlers?.app
+if (native) {
+  document.body.classList.add('app')
+  $('touchHelp').textContent = 'Pinch to zoom, twist to turn'
+  $('clear').textContent = 'My packs'
+  // Asks the iPhone not to clear the saved packs when it runs low on space.
+  navigator.storage?.persist?.().catch(() => {})
+}
 const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] ?? ''); r.onerror = () => no(r.error); r.readAsDataURL(blob) })
 // Runs something in the app while the button waits. Gives true if it worked, and shows the reason if not.
 async function inApp(button, action, makeData) {
@@ -467,7 +602,7 @@ async function whatsappPack({ items: list, kind }, both) {
     identifier: `pack-${list[0].id}-${kind}`, name: packTitle(kind, both), publisher: 'Sticker maker',
     tray_image: await base64(await trayPicture(list)),
     ...kind === 'moving' && { animated_sticker_pack: true },
-    stickers: await Promise.all(list.map(async i => ({ image_data: await base64(i.out.webp), emojis: ['😀'] })))
+    stickers: await Promise.all(list.map(async i => ({ image_data: await base64(i.out.webp), emojis: ['😀'], ...i.out.sound && { sound_data: await base64(i.out.sound) } })))
   } }
 }
 $('imessage').onclick = async () => {
@@ -546,7 +681,9 @@ if (link) {
 
 // ---------- start ----------
 try {
-  items = await store.loadAll()
+  const all = await store.loadAll()
+  items = all.filter(it => packOf(it) === pack)
   if (items.length && $('crop').hidden) showPack()
+  else if (native && all.length) await showShelf()
   convert()
 } catch { /* Private browsing can block storage. The site still works, it just won't remember. */ }

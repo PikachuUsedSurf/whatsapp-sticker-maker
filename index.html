@@ -13,6 +13,7 @@
 </head>
 <body>
 <input id="files" type="file" accept="image/*,video/*" multiple hidden>
+<input id="soundFile" type="file" accept="audio/*,video/*" hidden>
 
 <main id="home" class="screen">
   <div class="sheet" aria-hidden="true">
@@ -23,6 +24,13 @@
   <h1>Make stickers</h1>
   <p>Pick photos, GIFs or videos. They stay on this device until you share them.</p>
   <button class="big dark" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add pictures</button>
+  <button class="link" id="toShelf" hidden>My packs</button>
+</main>
+
+<main id="shelf" class="screen" hidden>
+  <h1 id="shelfTitle" tabindex="-1">My packs</h1>
+  <ul id="shelfList"></ul>
+  <button class="big dark" id="newPack"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New pack</button>
 </main>
 
 <main id="crop" class="screen" hidden>
@@ -35,7 +43,7 @@
     <div id="frame" tabindex="0" role="group" aria-label="Picture position. Arrow keys move it, plus and minus zoom, square brackets turn."></div>
   </div>
   <div class="shape">
-    <div class="row"><label for="zoom">Zoom</label><span class="touch">Twist with two fingers to turn</span></div>
+    <div class="row"><label for="zoom">Zoom</label><span class="touch" id="touchHelp">Twist with two fingers to turn</span></div>
     <div class="line"><svg aria-hidden="true"><path/><path/></svg><input id="zoom" type="range" min="40" max="400"></div>
     <div class="turn">
       <label for="turn" id="turnText">Turn 0°</label>
@@ -45,6 +53,10 @@
   <div class="field" id="clip">
     <div class="row"><span id="clipText"></span><select id="len" aria-label="Clip length"></select></div>
     <div class="film"><input id="start" type="range" min="0" step="0.1" aria-label="Where the clip starts"><canvas id="strip" width="700" height="108"></canvas><i id="window"></i></div>
+  </div>
+  <div class="field" id="sound" hidden>
+    <div class="row"><span id="soundText" role="status"></span><span class="links"><button class="link" id="soundOwn">Use video's</button><button class="link" id="soundPick">Add sound</button><button class="link" id="hear">Play</button><button class="link" id="soundOff">Remove</button></span></div>
+    <div class="row" id="soundPart"><input id="soundStart" type="range" min="0" step="0.1" aria-label="Where the sound starts"><select id="soundLen" aria-label="Sound length"></select></div>
   </div>
   <div class="pair"><button class="big light" id="skip">Skip</button><button class="big dark" id="next">Next</button></div>
 </main>
@@ -87,7 +99,7 @@
 
 <dialog id="sure" aria-labelledby="sureTitle">
   <h2 id="sureTitle">Start over?</h2>
-  <p>This removes every sticker in this pack. Anything already saved to Photos stays there.</p>
+  <p id="sureText">This removes every sticker in this pack. Anything already saved to Photos stays there.</p>
   <form method="dialog" class="pair"><button class="big light">Keep pack</button><button class="big dark" value="yes">Remove all</button></form>
 </dialog>
 
