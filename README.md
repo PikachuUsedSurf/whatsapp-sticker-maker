@@ -65,7 +65,7 @@ Check the rules:
 npm test
 ```
 
-The full runs in a real browser need Playwright and ffmpeg: `node test/browser.cjs`, `node test/computer-and-app.cjs`, `node test/app-packs.cjs` and, after `npm install`, `node test/send-to-phone.cjs`.
+The full runs in a real browser need Playwright and ffmpeg: `node test/browser.cjs`, `node test/computer-and-app.cjs`, `node test/app-packs.cjs`, `node test/swipe.cjs` and, after `npm install`, `node test/send-to-phone.cjs`.
 
 **Putting it online:** `build.sh` is what Vercel runs. After changing the site, refresh `sources.sha1` (it lists each file's fingerprint, so a damaged upload is refused) and deploy again.
 

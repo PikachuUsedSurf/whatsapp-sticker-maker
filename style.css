@@ -10,7 +10,7 @@
 }
 * { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
-html { height: 100%; background: var(--pink); -webkit-text-size-adjust: 100% }
+html { height: 100%; overflow-x: clip; background: var(--pink); -webkit-text-size-adjust: 100% }
 body { min-height: 100%; margin: 0; background: var(--pink); color: var(--ink); font: 700 16px/1.4 Nunito, 'Trebuchet MS', sans-serif; accent-color: var(--red); overflow-x: clip; -webkit-tap-highlight-color: transparent }
 ::selection { background: var(--ink); color: #fff }
 h1, h2, .title { margin: 0; font-family: Lilita, 'Arial Rounded MT Bold', sans-serif; font-weight: 400; line-height: 1.05; text-wrap: balance }
@@ -45,6 +45,10 @@ button#toShelf { align-self: center; margin-top: 10px }
   width: 100%; max-width: 460px; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
   padding: max(20px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
 }
+/* While swiping back, one page slides off the other. */
+.app :is(#pack, #shelf) { touch-action: pan-y }
+.over { position: relative; z-index: 1; background: var(--pink); box-shadow: 0 0 40px rgb(74 13 43 / .35) }
+.under { position: fixed; inset: 0; overflow: hidden }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px }
 
 /* Home: a sheet of stickers with one corner peeling up */

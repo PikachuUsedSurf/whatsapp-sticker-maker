@@ -521,9 +521,16 @@ function openPack(id, stickers) {
 }
 async function showShelf() {
   if (!$('busy').hidden) return // still adding pictures to this pack
+  const found = await fillShelf()
+  if (found === 0) { items = []; showHome() }
+  if (!found) return
+  show('shelf')
+  $('shelfTitle').focus({ preventScroll: true })
+}
+// Gives the number of saved stickers, or nothing if they couldn't be read.
+async function fillShelf() {
   let all
   try { all = await store.loadAll() } catch { return toast("Your saved packs couldn't be opened. Please try again.") }
-  if (!all.length) { items = []; return showHome() }
   const shelf = all.reduce((m, it) => m.set(packOf(it), [...m.get(packOf(it)) ?? [], it]), new Map())
   const oldest = [...shelf.keys()].sort((a, b) => a - b)
   // The pack with the newest sticker comes first.
@@ -562,14 +569,66 @@ async function showShelf() {
     li.append(open, bin)
     return li
   }))
-  show('shelf')
-  $('shelfTitle').focus({ preventScroll: true })
+  return all.length
 }
 $('toShelf').onclick = showShelf
 $('newPack').onclick = () => {
   const id = Date.now(), n = $('shelfList').children.length + 1
   saveName(id, `My stickers ${n}`)
   openPack(id, [])
+}
+
+// ---------- swiping back, in the app: from a pack to My packs, and from there to the first page ----------
+const behind = { pack: 'shelf', shelf: 'home' }
+let swipe = null, swiped = false
+function startSwipe(e) {
+  const from = document.querySelector('.screen:not([hidden])')
+  // Stickers have their own dragging.
+  if (swipe || leaving || !e.isPrimary || e.button || !behind[from?.id] || !$('busy').hidden || e.target.closest('.sticker, input, dialog, #toast')) return
+  swipe = { from, id: e.pointerId, x: e.clientX, y: e.clientY, by: 0, speed: 0, time: e.timeStamp }
+}
+function moveSwipe(e) {
+  if (e.pointerId !== swipe?.id || swipe.ending) return
+  const by = e.clientX - swipe.x, down = Math.abs(e.clientY - swipe.y)
+  if (!swipe.to) {
+    if (Math.max(Math.abs(by), down) < 10) return
+    if (by < down) { swipe = null; return } // scrolling, or going left
+    swipe.to = $(behind[swipe.from.id])
+    swipe.ready = swipe.to.id === 'shelf' ? fillShelf() : 1
+    if (swipe.to.id === 'home') $('toShelf').hidden = false
+    swipe.to.hidden = false
+    swipe.to.classList.add('under'); swipe.from.classList.add('over')
+    swipe.from.setPointerCapture(e.pointerId)
+    swiped = true
+  }
+  // Averaged over the last few readings, because a single one jumps about.
+  const share = Math.min(1, (e.timeStamp - swipe.time) / 60)
+  swipe.speed += ((by - swipe.by) / Math.max(1, e.timeStamp - swipe.time) - swipe.speed) * share
+  swipe.by = Math.max(0, by); swipe.time = e.timeStamp
+  slide(swipe.by)
+}
+// The page on top follows the finger. The one behind it moves a little too, so it seems further away.
+function slide(by, ms) {
+  for (const [el, at] of [[swipe.from, by], [swipe.to, (by - innerWidth) / 4]]) {
+    const was = el.style.translate
+    el.style.translate = `${at}px`
+    if (ms) swipe.done = move(el, [{ translate: was }, { translate: `${at}px` }], ms)
+  }
+  return swipe.done
+}
+async function endSwipe(e) {
+  if (e.pointerId !== swipe?.id || swipe.ending) return
+  if (!swipe.to) { swipe = null; return }
+  swipe.ending = true
+  setTimeout(() => { swiped = false }) // after the click that can follow
+  const { from, to, by, speed, ready } = swipe
+  const far = e.type === 'pointerup' && (by > innerWidth * .35 && speed > -.3 || speed > .3), go = far && await ready
+  await slide(go ? innerWidth : 0, 380)
+  for (const el of [from, to]) { el.classList.remove('under', 'over'); el.style.translate = '' }
+  swipe = null
+  if (!go) to.hidden = true
+  else if (to.id === 'home') $('newPack').onclick() // pictures added there start a new pack, instead of joining the last one
+  else { show('shelf'); $('shelfTitle').focus({ preventScroll: true }) }
 }
 
 // ---------- saving and sharing ----------
@@ -580,6 +639,9 @@ const canShare = files => files.length > 0 && !!navigator.canShare?.({ files })
 const native = window.webkit?.messageHandlers?.app
 if (native) {
   document.body.classList.add('app')
+  addEventListener('pointerdown', startSwipe); addEventListener('pointermove', moveSwipe)
+  addEventListener('pointerup', endSwipe); addEventListener('pointercancel', endSwipe)
+  addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault() } }, true)
   $('touchHelp').textContent = 'Pinch to zoom, twist to turn'
   $('clear').textContent = 'My packs'; $('clear').className = 'cat'
   // Asks the iPhone not to clear the saved packs when it runs low on space.
